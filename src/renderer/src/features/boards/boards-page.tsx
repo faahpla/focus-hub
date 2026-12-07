@@ -266,7 +266,14 @@ function ReorderButton({
       type="button"
       title={label}
       disabled={disabled}
-      onPointerDown={(e) => e.stopPropagation()}
+      // The menu row reacts to the pointer itself (picks the board, closes);
+      // these keep the arrow's press to the arrow.
+      onPointerDown={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      onPointerUp={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()

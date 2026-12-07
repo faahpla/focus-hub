@@ -7,7 +7,13 @@ import {
   History,
   RefreshCw,
   ShieldCheck,
-  ShieldAlert
+  ShieldAlert,
+  SlidersHorizontal,
+  Palette,
+  Zap,
+  Music,
+  UserRound,
+  Database
 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
@@ -34,11 +40,38 @@ const THEMES: { id: ThemeName; label: string; bg: string; dot: string }[] = [
 ]
 
 const ACCENTS = [
-  '250 82% 68%', '270 80% 66%', '190 90% 60%', '152 62% 47%',
-  '25 95% 60%', '340 82% 66%', '210 90% 62%', '48 96% 58%'
+  '250 82% 68%',
+  '270 80% 66%',
+  '190 90% 60%',
+  '152 62% 47%',
+  '25 95% 60%',
+  '340 82% 66%',
+  '210 90% 62%',
+  '48 96% 58%'
 ]
 
 const FONTS = ['Inter', 'system-ui', 'Segoe UI', 'JetBrains Mono']
+
+const TABS = [
+  { id: 'geral', label: 'Geral', hint: 'Avisos, volume, tela inicial', icon: SlidersHorizontal },
+  { id: 'aparencia', label: 'Aparência', hint: 'Tema, cor e fonte', icon: Palette },
+  { id: 'foco', label: 'Modo Flow', hint: 'Bloqueios e administrador', icon: Zap },
+  { id: 'musica', label: 'Música', hint: 'Fontes do YouTube', icon: Music },
+  { id: 'conta', label: 'Conta', hint: 'Quadros compartilhados', icon: UserRound },
+  { id: 'dados', label: 'Dados e versão', hint: 'Backup e atualizações', icon: Database }
+] as const
+
+type TabId = (typeof TABS)[number]['id']
+const TAB_KEY = 'focus-hub:settings-tab'
+
+function readTab(): TabId {
+  try {
+    const saved = localStorage.getItem(TAB_KEY)
+    return TABS.some((t) => t.id === saved) ? (saved as TabId) : 'geral'
+  } catch {
+    return 'geral'
+  }
+}
 
 export function SettingsPage(): JSX.Element {
   const settings = useAppStore((s) => s.settings)
@@ -47,6 +80,15 @@ export function SettingsPage(): JSX.Element {
   const savePlannerSettings = useAppStore((s) => s.savePlannerSettings)
   const hydrate = useAppStore((s) => s.hydrate)
   const pushToast = useToastStore((s) => s.push)
+  const [tab, setTab] = useState<TabId>(readTab)
+  const pickTab = (id: TabId): void => {
+    setTab(id)
+    try {
+      localStorage.setItem(TAB_KEY, id)
+    } catch {
+      /* only a convenience */
+    }
+  }
   const [appInfo, setAppInfo] = useState<{
     isPackaged: boolean
     elevated: boolean
@@ -87,286 +129,331 @@ export function SettingsPage(): JSX.Element {
     <div>
       <PageHeader title="Ajustes" subtitle="Deixe o Focus HUB do seu jeito." />
 
-      <div className="mx-auto max-w-3xl space-y-5 px-8 pb-24">
-        {/* Appearance */}
-        <Section title="Aparência">
-          <Row label="Tema">
-            <div className="flex gap-2">
-              {THEMES.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => saveSettings({ theme: t.id })}
-                  className={cn(
-                    'relative flex h-16 w-20 flex-col items-center justify-center gap-1 rounded-xl border transition-all',
-                    settings.theme === t.id ? 'border-primary' : 'border-border hover:border-border'
-                  )}
-                  style={{ background: t.bg }}
-                >
-                  <span className="h-3 w-3 rounded-full" style={{ background: t.dot }} />
-                  <span className="text-[11px] text-white/70">{t.label}</span>
-                  {settings.theme === t.id && (
-                    <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-primary" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label="Cor principal">
-            <div className="flex gap-2">
-              {ACCENTS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => saveSettings({ accentColor: c })}
-                  className={cn(
-                    'h-8 w-8 rounded-full transition-transform hover:scale-110',
-                    settings.accentColor === c && 'ring-2 ring-white/80 ring-offset-2 ring-offset-background'
-                  )}
-                  style={{ background: `hsl(${c})` }}
-                />
-              ))}
-            </div>
-          </Row>
-          <Row label="Fonte">
-            <select
-              value={settings.fontSans}
-              onChange={(e) => saveSettings({ fontSans: e.target.value })}
-              className="no-drag h-9 rounded-xl border border-input bg-surface/60 px-3 text-sm focus:outline-none focus:border-primary/60"
-            >
-              {FONTS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row label="Formato do cronômetro">
-            <div className="flex gap-1.5">
-              {(['mm:ss', 'hh:mm:ss'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  onClick={() => saveSettings({ timerFormat: fmt })}
-                  className={cn(
-                    'h-9 rounded-lg px-3 text-sm transition-colors',
-                    settings.timerFormat === fmt
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-surface-elevated text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {fmt}
-                </button>
-              ))}
-            </div>
-          </Row>
-        </Section>
-
-        {/* Behavior */}
-        <Section title="Comportamento">
-          <Row label="Volume principal">
-            <div className="flex w-48 items-center gap-3">
-              <Slider
-                value={[settings.masterVolume]}
-                min={0}
-                max={1}
-                step={0.01}
-                onValueChange={([v]) => saveSettings({ masterVolume: v })}
-              />
-              <span className="w-8 text-right text-xs tabular text-muted-foreground">
-                {Math.round(settings.masterVolume * 100)}
-              </span>
-            </div>
-          </Row>
-          <ToggleRow
-            label="Notificações"
-            desc="Avisos de 10, 5 e 1 minuto e fim da sessão."
-            checked={settings.notificationsEnabled}
-            onChange={(v) => saveSettings({ notificationsEnabled: v })}
-          />
-          <ToggleRow
-            label="Minimizar para a bandeja"
-            desc="Fechar a janela mantém o app rodando na bandeja."
-            checked={settings.minimizeToTray}
-            onChange={(v) => saveSettings({ minimizeToTray: v })}
-          />
-          <Row label="Atalho de captura">
-            <kbd className="rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs tabular">
-              Ctrl + Shift + Space
-            </kbd>
-          </Row>
-        </Section>
-
-        {/* What the home screen shows besides the deliveries. */}
-        <Section title="Tela inicial">
-          <ToggleRow
-            label="Hábitos"
-            desc="Os hábitos do dia para marcar."
-            checked={planner.showHabitsOnToday}
-            onChange={(v) => void savePlannerSettings({ showHabitsOnToday: v })}
-          />
-          <ToggleRow
-            label="Resumo financeiro"
-            desc="Saldo, gastos do mês e contas vencendo."
-            checked={planner.showFinanceOnToday}
-            onChange={(v) => void savePlannerSettings({ showFinanceOnToday: v })}
-          />
-          <ToggleRow
-            label="Capacidade do dia"
-            desc="Quanto do dia as tarefas já ocupam. Só aparece quando há tarefas."
-            checked={planner.showCapacityOnToday}
-            onChange={(v) => void savePlannerSettings({ showCapacityOnToday: v })}
-          />
-          <ToggleRow
-            label="Timer de foco"
-            desc="O timer completo. Um foco rodando já aparece no topo e na barra da janela."
-            checked={planner.showTimerOnToday}
-            onChange={(v) => void savePlannerSettings({ showTimerOnToday: v })}
-          />
-        </Section>
-
-        {/* Flow — global, applies to every session */}
-        <Section title="Modo Flow">
-          <div className="px-5 py-4">
-            <p className="mb-4 text-xs text-muted-foreground">
-              Vale para <strong className="text-foreground">toda</strong> sessão de foco, com ou
-              sem projeto. Um projeto pode acrescentar mais itens aos daqui.
-            </p>
-            <div className="space-y-5">
-              <StackedField
-                label="Bloquear sites"
-                hint={
-                  appInfo?.elevated
-                    ? 'Escreve no arquivo hosts durante a sessão e desfaz ao terminar.'
-                    : 'Precisa de administrador — veja a seção abaixo.'
-                }
-              >
-                <SiteListEditor
-                  value={settings.flow.blockSites}
-                  onChange={(blockSites) =>
-                    saveSettings({ flow: { ...settings.flow, blockSites } })
-                  }
-                  placeholder="youtube.com"
-                />
-              </StackedField>
-              <StackedField label="Fechar aplicativos" hint="Encerrados ao começar a sessão.">
-                <AppListEditor
-                  value={settings.flow.closeApps}
-                  onChange={(closeApps) => saveSettings({ flow: { ...settings.flow, closeApps } })}
-                  placeholder="Discord.exe"
-                />
-              </StackedField>
-              <StackedField label="Abrir aplicativos" hint="Iniciados ao começar a sessão.">
-                <AppListEditor
-                  value={settings.flow.launchApps}
-                  onChange={(launchApps) =>
-                    saveSettings({ flow: { ...settings.flow, launchApps } })
-                  }
-                  placeholder="C:\\...\\App.exe"
-                />
-              </StackedField>
-              <StackedField label="Sites permitidos" hint="Abertos automaticamente ao iniciar.">
-                <SiteListEditor
-                  value={settings.flow.allowSites}
-                  onChange={(allowSites) =>
-                    saveSettings({ flow: { ...settings.flow, allowSites } })
-                  }
-                  placeholder="docs.google.com"
-                />
-              </StackedField>
-            </div>
-          </div>
-          <ToggleRow
-            label="Entrar em Ultra Focus"
-            desc="Vai direto para a tela minimalista ao iniciar (sem projeto selecionado)."
-            checked={settings.flow.ultraFocus}
-            onChange={(ultraFocus) => saveSettings({ flow: { ...settings.flow, ultraFocus } })}
-          />
-        </Section>
-
-        {/* Administrator */}
-        <Section title="Administrador">
-          <Row
-            label="Status"
-            desc="Necessário para o bloqueio de sites (edição do arquivo hosts)."
-          >
-            <span
+      {/* One topic at a time, picked on the left — no more scrolling past everything. */}
+      <div className="flex gap-8 px-8 pb-24">
+        <nav className="sticky top-4 flex w-52 shrink-0 flex-col gap-1 self-start">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => pickTab(t.id)}
               className={cn(
-                'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
-                appInfo?.elevated
-                  ? 'border-success/30 bg-success/10 text-success'
-                  : 'border-orange-500/30 bg-orange-500/10 text-orange-400'
+                'no-drag flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                tab === t.id
+                  ? 'bg-surface-elevated text-foreground'
+                  : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
               )}
             >
-              {appInfo?.elevated ? (
-                <>
-                  <ShieldCheck className="h-3.5 w-3.5" /> Administrador
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="h-3.5 w-3.5" /> Sem privilégios
-                </>
-              )}
-            </span>
-          </Row>
-          {appInfo?.elevated && (
-            <Row
-              label="Sair do modo administrador"
-              desc="Como administrador, o Windows não deixa a Ferramenta de Recorte aparecer sobre o app, e abrir de novo pelo atalho não traz esta janela de volta. Feche aqui e abra pelo atalho."
-            >
-              <Button variant="primary" onClick={() => window.focusHub.relaunchNormal()}>
-                <ShieldAlert className="h-4 w-4" /> Fechar o app
-              </Button>
-            </Row>
+              <t.icon className={cn('h-4 w-4 shrink-0', tab === t.id && 'text-primary')} />
+              <span className="min-w-0">
+                <span className="block">{t.label}</span>
+                <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                  {t.hint}
+                </span>
+              </span>
+            </button>
+          ))}
+          <p className="mt-4 px-3 text-[11px] text-muted-foreground">
+            Focus HUB{appInfo?.version ? ` · v${appInfo.version}` : ''}
+          </p>
+        </nav>
+
+        <div className="min-w-0 max-w-3xl flex-1 space-y-5">
+          {tab === 'geral' && (
+            <>
+              <Section title="Comportamento">
+                <Row label="Volume principal">
+                  <div className="flex w-48 items-center gap-3">
+                    <Slider
+                      value={[settings.masterVolume]}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      onValueChange={([v]) => saveSettings({ masterVolume: v })}
+                    />
+                    <span className="w-8 text-right text-xs tabular text-muted-foreground">
+                      {Math.round(settings.masterVolume * 100)}
+                    </span>
+                  </div>
+                </Row>
+                <ToggleRow
+                  label="Notificações"
+                  desc="Avisos de 10, 5 e 1 minuto e fim da sessão."
+                  checked={settings.notificationsEnabled}
+                  onChange={(v) => saveSettings({ notificationsEnabled: v })}
+                />
+                <ToggleRow
+                  label="Minimizar para a bandeja"
+                  desc="Fechar a janela mantém o app rodando na bandeja."
+                  checked={settings.minimizeToTray}
+                  onChange={(v) => saveSettings({ minimizeToTray: v })}
+                />
+                <Row label="Atalho de captura">
+                  <kbd className="rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs tabular">
+                    Ctrl + Shift + Space
+                  </kbd>
+                </Row>
+              </Section>
+
+              <Section title="Tela inicial">
+                <ToggleRow
+                  label="Hábitos"
+                  desc="Os hábitos do dia para marcar."
+                  checked={planner.showHabitsOnToday}
+                  onChange={(v) => void savePlannerSettings({ showHabitsOnToday: v })}
+                />
+                <ToggleRow
+                  label="Resumo financeiro"
+                  desc="Saldo, gastos do mês e contas vencendo."
+                  checked={planner.showFinanceOnToday}
+                  onChange={(v) => void savePlannerSettings({ showFinanceOnToday: v })}
+                />
+                <ToggleRow
+                  label="Capacidade do dia"
+                  desc="Quanto do dia as tarefas já ocupam. Só aparece quando há tarefas."
+                  checked={planner.showCapacityOnToday}
+                  onChange={(v) => void savePlannerSettings({ showCapacityOnToday: v })}
+                />
+                <ToggleRow
+                  label="Timer de foco"
+                  desc="O timer completo. Um foco rodando já aparece no topo e na barra da janela."
+                  checked={planner.showTimerOnToday}
+                  onChange={(v) => void savePlannerSettings({ showTimerOnToday: v })}
+                />
+              </Section>
+            </>
           )}
-          <Row
-            label="Elevar agora"
-            desc={
-              appInfo && !appInfo.isPackaged
-                ? 'Em desenvolvimento, use o atalho start-app.bat (abre como admin).'
-                : 'Reinicia o app pedindo permissão de administrador.'
-            }
-          >
-            <Button
-              variant="secondary"
-              disabled={!appInfo || appInfo.elevated || !appInfo.isPackaged}
-              onClick={() => window.focusHub.relaunchElevated()}
-            >
-              <ShieldCheck className="h-4 w-4" /> Reiniciar como admin
-            </Button>
-          </Row>
-        </Section>
+          {tab === 'aparencia' && (
+            <>
+              <Section title="Aparência">
+                <Row label="Tema">
+                  <div className="flex gap-2">
+                    {THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => saveSettings({ theme: t.id })}
+                        className={cn(
+                          'relative flex h-16 w-20 flex-col items-center justify-center gap-1 rounded-xl border transition-all',
+                          settings.theme === t.id
+                            ? 'border-primary'
+                            : 'border-border hover:border-border'
+                        )}
+                        style={{ background: t.bg }}
+                      >
+                        <span className="h-3 w-3 rounded-full" style={{ background: t.dot }} />
+                        <span className="text-[11px] text-white/70">{t.label}</span>
+                        {settings.theme === t.id && (
+                          <Check className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-primary" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row label="Cor principal">
+                  <div className="flex gap-2">
+                    {ACCENTS.map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => saveSettings({ accentColor: c })}
+                        className={cn(
+                          'h-8 w-8 rounded-full transition-transform hover:scale-110',
+                          settings.accentColor === c &&
+                            'ring-2 ring-white/80 ring-offset-2 ring-offset-background'
+                        )}
+                        style={{ background: `hsl(${c})` }}
+                      />
+                    ))}
+                  </div>
+                </Row>
+                <Row label="Fonte">
+                  <select
+                    value={settings.fontSans}
+                    onChange={(e) => saveSettings({ fontSans: e.target.value })}
+                    className="no-drag h-9 rounded-xl border border-input bg-surface/60 px-3 text-sm focus:outline-none focus:border-primary/60"
+                  >
+                    {FONTS.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+                <Row label="Formato do cronômetro">
+                  <div className="flex gap-1.5">
+                    {(['mm:ss', 'hh:mm:ss'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        onClick={() => saveSettings({ timerFormat: fmt })}
+                        className={cn(
+                          'h-9 rounded-lg px-3 text-sm transition-colors',
+                          settings.timerFormat === fmt
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-surface-elevated text-muted-foreground hover:text-foreground'
+                        )}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+              </Section>
+            </>
+          )}
+          {tab === 'foco' && (
+            <>
+              <Section title="Modo Flow">
+                <div className="px-5 py-4">
+                  <p className="mb-4 text-xs text-muted-foreground">
+                    Vale para <strong className="text-foreground">toda</strong> sessão de foco, com
+                    ou sem projeto. Um projeto pode acrescentar mais itens aos daqui.
+                  </p>
+                  <div className="space-y-5">
+                    <StackedField
+                      label="Bloquear sites"
+                      hint={
+                        appInfo?.elevated
+                          ? 'Escreve no arquivo hosts durante a sessão e desfaz ao terminar.'
+                          : 'Precisa de administrador — veja a seção abaixo.'
+                      }
+                    >
+                      <SiteListEditor
+                        value={settings.flow.blockSites}
+                        onChange={(blockSites) =>
+                          saveSettings({ flow: { ...settings.flow, blockSites } })
+                        }
+                        placeholder="youtube.com"
+                      />
+                    </StackedField>
+                    <StackedField label="Fechar aplicativos" hint="Encerrados ao começar a sessão.">
+                      <AppListEditor
+                        value={settings.flow.closeApps}
+                        onChange={(closeApps) =>
+                          saveSettings({ flow: { ...settings.flow, closeApps } })
+                        }
+                        placeholder="Discord.exe"
+                      />
+                    </StackedField>
+                    <StackedField label="Abrir aplicativos" hint="Iniciados ao começar a sessão.">
+                      <AppListEditor
+                        value={settings.flow.launchApps}
+                        onChange={(launchApps) =>
+                          saveSettings({ flow: { ...settings.flow, launchApps } })
+                        }
+                        placeholder="C:\\...\\App.exe"
+                      />
+                    </StackedField>
+                    <StackedField
+                      label="Sites permitidos"
+                      hint="Abertos automaticamente ao iniciar."
+                    >
+                      <SiteListEditor
+                        value={settings.flow.allowSites}
+                        onChange={(allowSites) =>
+                          saveSettings({ flow: { ...settings.flow, allowSites } })
+                        }
+                        placeholder="docs.google.com"
+                      />
+                    </StackedField>
+                  </div>
+                </div>
+                <ToggleRow
+                  label="Entrar em Ultra Focus"
+                  desc="Vai direto para a tela minimalista ao iniciar (sem projeto selecionado)."
+                  checked={settings.flow.ultraFocus}
+                  onChange={(ultraFocus) =>
+                    saveSettings({ flow: { ...settings.flow, ultraFocus } })
+                  }
+                />
+              </Section>
 
-        {/* Music */}
-        <Section title="Música (YouTube)">
-          <MusicSourcesEditor />
-        </Section>
+              <Section title="Administrador">
+                <Row
+                  label="Status"
+                  desc="Necessário para o bloqueio de sites (edição do arquivo hosts)."
+                >
+                  <span
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
+                      appInfo?.elevated
+                        ? 'border-success/30 bg-success/10 text-success'
+                        : 'border-orange-500/30 bg-orange-500/10 text-orange-400'
+                    )}
+                  >
+                    {appInfo?.elevated ? (
+                      <>
+                        <ShieldCheck className="h-3.5 w-3.5" /> Administrador
+                      </>
+                    ) : (
+                      <>
+                        <ShieldAlert className="h-3.5 w-3.5" /> Sem privilégios
+                      </>
+                    )}
+                  </span>
+                </Row>
+                {appInfo?.elevated && (
+                  <Row
+                    label="Sair do modo administrador"
+                    desc="Como administrador, o Windows não deixa a Ferramenta de Recorte aparecer sobre o app, e abrir de novo pelo atalho não traz esta janela de volta. Feche aqui e abra pelo atalho."
+                  >
+                    <Button variant="primary" onClick={() => window.focusHub.relaunchNormal()}>
+                      <ShieldAlert className="h-4 w-4" /> Fechar o app
+                    </Button>
+                  </Row>
+                )}
+                <Row
+                  label="Elevar agora"
+                  desc={
+                    appInfo && !appInfo.isPackaged
+                      ? 'Em desenvolvimento, use o atalho start-app.bat (abre como admin).'
+                      : 'Reinicia o app pedindo permissão de administrador.'
+                  }
+                >
+                  <Button
+                    variant="secondary"
+                    disabled={!appInfo || appInfo.elevated || !appInfo.isPackaged}
+                    onClick={() => window.focusHub.relaunchElevated()}
+                  >
+                    <ShieldCheck className="h-4 w-4" /> Reiniciar como admin
+                  </Button>
+                </Row>
+              </Section>
+            </>
+          )}
+          {tab === 'musica' && (
+            <>
+              <Section title="Música (YouTube)">
+                <MusicSourcesEditor />
+              </Section>
+            </>
+          )}
+          {tab === 'conta' && (
+            <>
+              <Section title="Conta e quadros compartilhados">
+                <AccountRow />
+              </Section>
+            </>
+          )}
+          {tab === 'dados' && (
+            <>
+              <Section title="Backup">
+                <Row label="Seus dados" desc="Exporte ou restaure tudo em um arquivo JSON.">
+                  <div className="flex gap-2">
+                    <Button variant="secondary" onClick={exportBackup}>
+                      <Download className="h-4 w-4" /> Exportar
+                    </Button>
+                    <Button variant="secondary" onClick={importBackup}>
+                      <Upload className="h-4 w-4" /> Importar
+                    </Button>
+                  </div>
+                </Row>
+                <AutoBackupsRow />
+              </Section>
 
-        {/* Updates */}
-        <Section title="Atualizações">
-          <UpdatesRow version={appInfo?.version} isPackaged={appInfo?.isPackaged} />
-        </Section>
-
-        {/* Account for shared boards */}
-        <Section title="Conta e quadros compartilhados">
-          <AccountRow />
-        </Section>
-
-        {/* Backup */}
-        <Section title="Backup">
-          <Row label="Seus dados" desc="Exporte ou restaure tudo em um arquivo JSON.">
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={exportBackup}>
-                <Download className="h-4 w-4" /> Exportar
-              </Button>
-              <Button variant="secondary" onClick={importBackup}>
-                <Upload className="h-4 w-4" /> Importar
-              </Button>
-            </div>
-          </Row>
-          <AutoBackupsRow />
-        </Section>
-
-        <p className="pt-2 text-center text-xs text-muted-foreground">
-          Focus HUB{appInfo?.version ? ` · v${appInfo.version}` : ''}
-        </p>
+              <Section title="Atualizações">
+                <UpdatesRow version={appInfo?.version} isPackaged={appInfo?.isPackaged} />
+              </Section>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -442,8 +529,8 @@ function AutoBackupsRow(): JSX.Element {
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium">{formatDateTime(b.savedAt)}</p>
                 <p className="truncate text-[11px] text-muted-foreground">
-                  {b.reason} · {b.boards} quadros · {b.cards} cards · {b.tasks} tarefas ·{' '}
-                  {b.ideas} ideias
+                  {b.reason} · {b.boards} quadros · {b.cards} cards · {b.tasks} tarefas · {b.ideas}{' '}
+                  ideias
                 </p>
               </div>
               {confirming === b.file ? (
@@ -526,9 +613,7 @@ function UpdatesRow({
     <div className="space-y-3 px-5 py-4">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-medium">
-            Versão instalada{version ? ` · v${version}` : ''}
-          </p>
+          <p className="text-sm font-medium">Versão instalada{version ? ` · v${version}` : ''}</p>
           <p
             className={cn(
               'text-xs',
@@ -592,8 +677,8 @@ function AccountRow(): JSX.Element {
   if (status.state === 'unconfigured') {
     return (
       <div className="px-5 py-4 text-sm text-muted-foreground">
-        Esta cópia do Focus HUB foi gerada sem a conexão com o servidor, então o
-        compartilhamento de quadros não está disponível nela.
+        Esta cópia do Focus HUB foi gerada sem a conexão com o servidor, então o compartilhamento de
+        quadros não está disponível nela.
       </div>
     )
   }

@@ -17,7 +17,7 @@ import { DynamicIcon } from '@/components/dynamic-icon'
 import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
 import type { CalendarEvent } from '@shared/planner'
-import type { BoardCard, Task } from '@shared/types'
+import type { Board, BoardCard, Task } from '@shared/types'
 import { type DayKey, dayLabel, parseLocal, today, weekdayLabel } from '@/lib/dates'
 import { fromMinutes, nowMinutes, toMinutes } from '../utils/time'
 import { taskDuration } from '../services/scheduler'
@@ -40,6 +40,8 @@ interface Block {
   task?: Task
   event?: CalendarEvent
   card?: BoardCard
+  /** The board a card comes from — shown on the block, so its origin is never a guess. */
+  board?: Board
   locked?: boolean
   done?: boolean
   cancelled?: boolean
@@ -165,8 +167,10 @@ export function Timeline({
           start,
           end: start + (card.durationMinutes ?? 60),
           title: card.title,
-          color: cancelled ? DROPPED_COLOR : done ? DONE_COLOR : (board?.color ?? '270 80% 66%'),
+          // The board's colour stays even when finished: the icon says how it ended.
+          color: board?.color ?? '270 80% 66%',
           card,
+          board,
           done,
           cancelled
         })
@@ -218,6 +222,12 @@ export function Timeline({
   const untimedByDay = days.map((day) =>
     layers.cards ? cards.filter((c) => c.dueDate === day && !c.dueTime) : []
   )
+  // Which boards the cards on screen come from: colour key for the whole view.
+  const shownBoardIds = new Set([
+    ...blocks.map((b) => b.board?.id),
+    ...untimedByDay.flat().map((c) => c.boardId)
+  ])
+  const legend = boards.filter((b) => shownBoardIds.has(b.id))
 
   return (
     <DndContext
@@ -228,6 +238,23 @@ export function Timeline({
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
     >
+      {legend.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {legend.map((b) => (
+            <span
+              key={b.id}
+              className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+              style={{
+                borderColor: `hsl(${b.color} / 0.35)`,
+                background: `hsl(${b.color} / 0.1)`
+              }}
+            >
+              <DynamicIcon name={b.icon} className="h-3 w-3" style={{ color: `hsl(${b.color})` }} />
+              {b.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="overflow-hidden rounded-xl border border-border/60">
         {/* Day headers — one row, so every column starts at the same height. */}
         <div className="flex border-b border-border/60 bg-surface/40">
@@ -261,36 +288,38 @@ export function Timeline({
                 )}
               >
                 {untimedByDay[i].map((card) => {
-                  const columns = boards.find((b) => b.id === card.boardId)?.columns ?? []
+                  const board = boards.find((b) => b.id === card.boardId)
+                  const columns = board?.columns ?? []
                   const done = isCardDone(card, columns)
                   const cancelled = isCardCancelled(card, columns)
+                  const color = board?.color ?? '270 80% 66%'
                   return (
                     <button
                       key={card.id}
                       onClick={() => onOpenCard?.(card)}
-                      className={cn(
-                        'no-drag flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-[10px] font-medium transition-colors',
-                        cancelled
-                          ? 'bg-destructive/15 text-destructive hover:bg-destructive/25'
-                          : done
-                            ? 'bg-success/15 text-success hover:bg-success/25'
-                            : 'bg-primary/15 text-primary hover:bg-primary/25'
-                      )}
-                      title={`${card.title} · entrega sem horário definido${cancelled ? ' · dropado' : done ? ' · concluído' : ''}`}
+                      className="no-drag flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[10px] font-medium transition-[filter] hover:brightness-125"
+                      style={{
+                        background: `hsl(${color} / ${done || cancelled ? 0.08 : 0.16})`,
+                        boxShadow: `inset 2px 0 0 hsl(${color})`
+                      }}
+                      title={`${board?.name ?? 'Quadro'} · ${card.title} · entrega sem horário definido${cancelled ? ' · dropado' : done ? ' · concluído' : ''}`}
                     >
-                      {cancelled ? (
-                        <XCircle className="h-2.5 w-2.5 shrink-0" />
-                      ) : (
-                        done && <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+                      {board && (
+                        <DynamicIcon
+                          name={board.icon}
+                          className="h-3 w-3 shrink-0"
+                          style={{ color: `hsl(${color})` }}
+                        />
                       )}
                       <span
                         className={cn(
                           'truncate',
-                          (done || cancelled) && 'line-through opacity-80'
+                          (done || cancelled) && 'text-muted-foreground line-through'
                         )}
                       >
                         {card.title}
                       </span>
+                      <StatusIcon done={done} cancelled={cancelled} className="ml-auto" />
                     </button>
                   )
                 })}
@@ -503,73 +532,112 @@ function TimelineBlock({
       {...attributes}
       onClick={onOpen}
       className={cn(
-        'group absolute flex cursor-grab flex-col overflow-hidden rounded-md text-left shadow-sm transition-shadow hover:shadow-elevated active:cursor-grabbing',
+        'group absolute flex cursor-grab flex-col overflow-hidden rounded-lg text-left ring-1 ring-inset transition-[filter,box-shadow] hover:shadow-elevated hover:brightness-110 active:cursor-grabbing',
         isDragging && 'opacity-30'
       )}
       style={{
         top: (block.start - from) * PX_PER_MINUTE + 1,
-        height: Math.max(16, minutes * PX_PER_MINUTE - 2),
+        height: Math.max(18, minutes * PX_PER_MINUTE - 2),
         left: `calc(${lane.index * width}% + 3px)`,
         width: `calc(${width}% - 6px)`,
-        background: `hsl(${block.color} / ${settled ? 0.1 : 0.18})`,
+        background: settled
+          ? `hsl(${block.color} / 0.07)`
+          : `linear-gradient(180deg, hsl(${block.color} / 0.26), hsl(${block.color} / 0.14))`,
         // A solid left edge reads as a colour code without shouting.
-        borderLeft: `3px solid hsl(${block.color})`,
-        opacity: settled ? 0.75 : 1
+        boxShadow: `inset 3px 0 0 hsl(${block.color})`,
+        ['--tw-ring-color' as string]: `hsl(${block.color} / ${settled ? 0.15 : 0.3})`
       }}
-      title={`${block.title} · ${range}${block.cancelled ? ' · dropado' : block.done ? ' · concluído' : ''}`}
+      title={`${block.board ? block.board.name + ' · ' : ''}${block.title} · ${range}${block.cancelled ? ' · dropado' : block.done ? ' · concluído' : ''}`}
     >
-      <div className="flex items-center gap-1 px-1.5 pt-1">
-        {block.cancelled ? (
-          <XCircle
-            className="h-2.5 w-2.5 shrink-0"
-            style={{ color: `hsl(${DROPPED_COLOR})` }}
-          />
-        ) : (
-          block.done && (
-            <CheckCircle2
-              className="h-2.5 w-2.5 shrink-0"
-              style={{ color: `hsl(${DONE_COLOR})` }}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 pl-2.5 pr-1.5">
+        {/* Where it comes from, first: the board's name in its own colour. */}
+        {(block.board || minutes >= 30) && (
+          <div className="flex min-w-0 items-center gap-1 text-[10px] leading-tight">
+            {block.board ? (
+              <>
+                <DynamicIcon
+                  name={block.board.icon}
+                  className="h-3 w-3 shrink-0"
+                  style={{ color: `hsl(${block.color})` }}
+                />
+                <span
+                  className="truncate font-semibold uppercase tracking-wide"
+                  style={{ color: `hsl(${block.color})` }}
+                >
+                  {block.board.name}
+                </span>
+              </>
+            ) : (
+              block.kind === 'card' && <KanbanSquare className="h-3 w-3 shrink-0 opacity-70" />
+            )}
+            {block.locked && <Lock className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />}
+            {block.event?.icon && (
+              <DynamicIcon name={block.event.icon} className="h-3 w-3 shrink-0 opacity-70" />
+            )}
+            {/* Short blocks keep the hour here; taller ones give it its own line. */}
+            {minutes < 45 && (
+              <span className="ml-auto shrink-0 tabular text-muted-foreground">
+                {fromMinutes(block.start)}
+              </span>
+            )}
+            <StatusIcon
+              done={block.done}
+              cancelled={block.cancelled}
+              className={minutes < 45 ? undefined : 'ml-auto'}
             />
-          )
-        )}
-        {block.locked && <Lock className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />}
-        {block.kind === 'card' && !settled && (
-          <KanbanSquare className="h-2.5 w-2.5 shrink-0 opacity-70" />
-        )}
-        {block.event?.icon && (
-          <DynamicIcon name={block.event.icon} className="h-2.5 w-2.5 shrink-0 opacity-70" />
+          </div>
         )}
         <span
           className={cn(
-            'truncate text-[11px] font-medium leading-tight',
-            settled && 'line-through decoration-1 opacity-70'
+            'min-w-0 text-[11px] font-medium leading-snug',
+            minutes >= 90 ? 'line-clamp-2' : 'truncate',
+            settled && 'text-muted-foreground line-through decoration-1'
           )}
         >
           {block.title}
         </span>
-        {/*
-          A short block has no room for a second line, and hiding the hour made
-          a 30-minute block look like a different kind of item entirely. Put it
-          on the same line instead of dropping it.
-        */}
-        {minutes < 30 && (
-          <span className="ml-auto shrink-0 text-[9px] tabular leading-tight text-muted-foreground">
-            {fromMinutes(block.start)}
+        {minutes >= 45 && (
+          <span className="mt-auto truncate text-[10px] tabular leading-tight text-muted-foreground">
+            {range}
           </span>
         )}
+        {minutes >= 75 && block.event?.location && (
+          <p className="flex items-center gap-0.5 truncate text-[10px] text-muted-foreground">
+            <MapPin className="h-2.5 w-2.5" /> {block.event.location}
+          </p>
+        )}
       </div>
-      {minutes >= 30 && (
-        <p className="truncate px-1.5 text-[10px] tabular leading-tight text-muted-foreground">
-          {range}
-        </p>
-      )}
-      {minutes >= 75 && block.event?.location && (
-        <p className="flex items-center gap-0.5 truncate px-1.5 text-[10px] text-muted-foreground">
-          <MapPin className="h-2.5 w-2.5" /> {block.event.location}
-        </p>
-      )}
     </div>
   )
+}
+
+/** Finished or dropped, said with an icon — the block keeps its board's colour. */
+function StatusIcon({
+  done,
+  cancelled,
+  className
+}: {
+  done?: boolean
+  cancelled?: boolean
+  className?: string
+}): JSX.Element | null {
+  if (cancelled) {
+    return (
+      <XCircle
+        className={cn('h-3 w-3 shrink-0', className)}
+        style={{ color: `hsl(${DROPPED_COLOR})` }}
+      />
+    )
+  }
+  if (done) {
+    return (
+      <CheckCircle2
+        className={cn('h-3 w-3 shrink-0', className)}
+        style={{ color: `hsl(${DONE_COLOR})` }}
+      />
+    )
+  }
+  return null
 }
 
 /**

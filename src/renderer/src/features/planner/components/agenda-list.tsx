@@ -132,9 +132,7 @@ export function AgendaList({
           <div className="space-y-1">
             {entries.map((entry, i) => {
               if (entry.task) {
-                return (
-                  <TaskRow key={entry.task.id} task={entry.task} onOpen={onOpenTask} />
-                )
+                return <TaskRow key={entry.task.id} task={entry.task} onOpen={onOpenTask} />
               }
               if (entry.event) {
                 const event = entry.event
@@ -172,31 +170,25 @@ export function AgendaList({
                 const card = entry.card
                 // A dropped card listed as an upcoming delivery is worse than
                 // one listed plainly: it promises work nobody is going to do.
-                const cancelled = isCardCancelled(
-                  card,
-                  boards.find((b) => b.id === card.boardId)?.columns ?? []
-                )
+                const board = boards.find((b) => b.id === card.boardId)
+                const cancelled = isCardCancelled(card, board?.columns ?? [])
+                const color = board?.color ?? '270 80% 66%'
                 return (
                   <button
                     key={card.id}
                     onClick={() => onOpenCard?.(card)}
-                    className={cn(
-                      'no-drag flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
-                      cancelled
-                        ? 'border-destructive/25 bg-destructive/[0.05] hover:bg-destructive/10'
-                        : 'border-primary/25 bg-primary/[0.05] hover:bg-primary/10'
-                    )}
+                    className="no-drag flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-[filter] hover:brightness-125"
+                    style={{
+                      borderColor: `hsl(${color} / 0.3)`,
+                      background: `hsl(${color} / ${cancelled ? 0.03 : 0.07})`
+                    }}
                   >
                     <span
-                      className={cn(
-                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                        cancelled
-                          ? 'bg-destructive/15 text-destructive'
-                          : 'bg-primary/15 text-primary'
-                      )}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                      style={{ background: `hsl(${color} / 0.16)`, color: `hsl(${color})` }}
                     >
-                      {cancelled ? (
-                        <XCircle className="h-4 w-4" />
+                      {board ? (
+                        <DynamicIcon name={board.icon} className="h-4 w-4" />
                       ) : (
                         <KanbanSquare className="h-4 w-4" />
                       )}
@@ -211,8 +203,12 @@ export function AgendaList({
                       >
                         {card.title}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {cancelled ? 'Dropado' : 'Entrega'}
+                      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <span className="font-medium" style={{ color: `hsl(${color})` }}>
+                          {board?.name ?? 'Quadro'}
+                        </span>
+                        · {cancelled ? 'Dropado' : 'Entrega'}
+                        {cancelled && <XCircle className="h-3 w-3 text-destructive" />}
                       </p>
                     </div>
                     <span className="shrink-0 text-xs tabular text-muted-foreground">

@@ -23,6 +23,7 @@ import type { BoardCard, Task } from '@shared/types'
 import { TaskDetailDialog } from '@/features/projects/task-detail-dialog'
 import { CardDetailDialog } from '@/features/boards/card-detail-dialog'
 import { Timeline } from '../components/timeline'
+import { WeekBoard } from '../components/week-board'
 import { MonthGrid } from '../components/month-grid'
 import { AgendaList } from '../components/agenda-list'
 import { EventDialog } from '../components/event-dialog'
@@ -30,14 +31,7 @@ import { CapacityBar } from '../components/capacity-bar'
 import { useCapacity } from '../hooks/use-planner'
 import { applyPlan, planDay } from '../services/scheduler'
 import { formatMinutes, nowClock } from '../utils/time'
-import {
-  dayLabel,
-  monthLabel,
-  today,
-  weekDays,
-  weekLabel,
-  weekdayLong
-} from '@/lib/dates'
+import { dayLabel, monthLabel, today, weekDays, weekLabel, weekdayLong } from '@/lib/dates'
 
 const VIEWS: { id: AgendaView; label: string }[] = [
   { id: 'day', label: 'Dia' },
@@ -85,9 +79,7 @@ export function AgendaPage(): JSX.Element {
     else if (view === 'month') {
       const [y, m] = day.split('-').map(Number)
       const next = new Date(y, m - 1 + delta, 1)
-      setDay(
-        `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`
-      )
+      setDay(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`)
     } else stepDay(delta)
   }
 
@@ -206,7 +198,8 @@ export function AgendaPage(): JSX.Element {
             </AnimatePresence>
           </div>
 
-          {view !== 'month' && (
+          {/* Plans one day's tasks into its free time — only makes sense on a day. */}
+          {view === 'day' && (
             <Button variant="secondary" onClick={organize}>
               <Sparkles className="h-4 w-4" /> Organizar
             </Button>
@@ -245,6 +238,21 @@ export function AgendaPage(): JSX.Element {
             onOpenEvent={setEditingEvent}
             onOpenCard={setOpenCard}
           />
+        ) : view === 'week' ? (
+          <>
+            <WeekBoard
+              days={days}
+              layers={layers}
+              onOpenTask={openTask}
+              onOpenEvent={setEditingEvent}
+              onOpenCard={setOpenCard}
+              onCreate={(pickedDay) => setCreating({ day: pickedDay })}
+            />
+            <p className="px-1 pt-3 text-[11px] text-muted-foreground">
+              Arraste um item para outro dia · dois cliques num espaço vazio criam um compromisso ·
+              para mexer no horário, use a vista Dia
+            </p>
+          </>
         ) : (
           <Card className="overflow-hidden p-3">
             <Timeline
@@ -271,9 +279,7 @@ export function AgendaPage(): JSX.Element {
           onClose={() => setOpenCard(null)}
         />
       )}
-      {editingEvent && (
-        <EventDialog event={editingEvent} onClose={() => setEditingEvent(null)} />
-      )}
+      {editingEvent && <EventDialog event={editingEvent} onClose={() => setEditingEvent(null)} />}
       {creating && (
         <EventDialog
           defaultDay={creating.day}
