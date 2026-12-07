@@ -414,6 +414,11 @@ export interface Settings {
   cardTagHidden: string[]
   cardStepHidden: string[]
   /**
+   * The order the user put the boards in. Kept here, on this PC, rather than
+   * in each board's own order: a shared board's order would move for everyone.
+   */
+  boardOrder?: string[]
+  /**
    * Flow settings that apply to every session, with or without a project.
    * A project's own Flow is layered on top of this one (see shared/flow.ts).
    */

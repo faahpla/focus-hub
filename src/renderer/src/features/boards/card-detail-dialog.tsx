@@ -11,7 +11,6 @@ import {
   FileText,
   ListChecks,
   Maximize2,
-  MessageSquare,
   Paperclip,
   Play,
   Trash2,
@@ -34,7 +33,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
 import { TimeField } from '@/components/ui/time-field'
 import { addDaysToKey, dayLabel, today } from '@/lib/dates'
@@ -67,7 +65,6 @@ const FILE_NAMES: Record<string, string> = {
   ASSETS: 'Assets',
   TIKTOK: 'TikTok',
   YOUTUBE: 'YouTube',
-  'COMENTÁRIO FIXADO': 'Comentário fixado',
   'ROTEIRO DO TIKTOK': 'Roteiro do TikTok'
 }
 
@@ -138,11 +135,8 @@ function CardEditor({
   const navigate = useNavigate()
   const deleteCard = useAppStore((s) => s.deleteCard)
 
-  const [tagDraft, setTagDraft] = useState('')
   const [readerOpen, setReaderOpen] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [editingTag, setEditingTag] = useState<string | null>(null)
-  const [tagEdit, setTagEdit] = useState('')
   const [pane, setPane] = useState<'Roteiro' | 'Resumo' | 'B-roll'>('Roteiro')
   const writeQueue = useRef<Promise<void>>(Promise.resolve())
 
@@ -197,9 +191,6 @@ function CardEditor({
   const [description, setDescription] = useAutosavedText(card.description ?? '', (next) =>
     patch({ description: next })
   )
-  const [pinnedComment, setPinnedComment] = useAutosavedText(card.pinnedComment ?? '', (next) =>
-    patch({ pinnedComment: next })
-  )
   const [summary, setSummary] = useAutosavedText(card.summary ?? '', (next) =>
     patch({ summary: next })
   )
@@ -245,8 +236,7 @@ function CardEditor({
       ? [
           ['ROTEIRO DO TIKTOK', assembledScript(card, useAppStore.getState().cards)],
           ['ASSETS', assetsText],
-          ['TIKTOK', publishTitle],
-          ['COMENTÁRIO FIXADO', pinnedComment]
+          ['TIKTOK', publishTitle]
         ]
       : [
           ['ROTEIRO', notes],
@@ -254,8 +244,7 @@ function CardEditor({
           ['B-ROLL', bRoll],
           ['ASSETS', assetsText],
           ['TIKTOK', publishTitle],
-          ['YOUTUBE', description],
-          ['COMENTÁRIO FIXADO', pinnedComment]
+          ['YOUTUBE', description]
         ]
     // One .txt per filled field, all in the card's folder — each one goes to a
     // different place (the script to the voice-over, the B-roll to the editor).
@@ -323,30 +312,6 @@ function CardEditor({
     assets.map((a) => a.value).join('\n'),
     (next) => patchWith((c) => ({ assets: linesToAssets(next, c.assets ?? []) }))
   )
-
-  /**
-   * Rename a tag on this card. Renaming it to one the card already has merges
-   * the two; emptied out, the edit is dropped — removing is the ✕'s job.
-   */
-  const commitTagEdit = (): void => {
-    const from = editingTag
-    const to = tagEdit.trim().replace(/^#+/, '')
-    setEditingTag(null)
-    if (!from || !to || to === from) return
-    patchWith((c) => ({
-      tags: c.tags.includes(to)
-        ? c.tags.filter((t) => t !== from)
-        : c.tags.map((t) => (t === from ? to : t))
-    }))
-  }
-
-  const addTag = (): void => {
-    const tag = tagDraft.trim()
-    if (tag) {
-      patchWith((c) => (c.tags.includes(tag) ? {} : { tags: [...c.tags, tag] }))
-    }
-    setTagDraft('')
-  }
 
   return (
     <>
@@ -776,38 +741,6 @@ function CardEditor({
                 </div>
               )}
 
-              {/* Pinned comment — written last, pasted somewhere else. */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-sm font-medium">
-                    <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" /> Comentário
-                    fixado
-                  </p>
-                  <div className="flex items-center">
-                    <CopyButton value={pinnedComment} />
-                    <ExportTextButton
-                      folder={folder}
-                      name="Comentário fixado"
-                      value={pinnedComment}
-                    />
-                  </div>
-                </div>
-                <textarea
-                  value={pinnedComment}
-                  onChange={(e) => setPinnedComment(e.target.value)}
-                  onBlur={() =>
-                    pinnedComment !== (card.pinnedComment ?? '') && patch({ pinnedComment })
-                  }
-                  placeholder="O comentário que você fixa no post…"
-                  className="no-drag min-h-[120px] w-full resize-y rounded-xl border border-input bg-surface/60 px-3 py-2 text-xs leading-relaxed placeholder:text-muted-foreground/60 focus:border-primary/60 focus:outline-none scrollbar-thin"
-                />
-                {pinnedComment.trim() && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {pinnedComment.trim().length} caracteres
-                  </p>
-                )}
-              </div>
-
               {/* Delivery — the card's own slot on the planner, not its tasks'. */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -850,75 +783,6 @@ function CardEditor({
                       : `Aparece na Agenda em ${dayLabel(card.dueDate)}. Defina a hora para virar um bloco no horário.`
                     : 'Sem data o card não aparece na Agenda.'}
                 </p>
-              </div>
-
-              {/* Tags */}
-              <div>
-                <p className="mb-1.5 text-sm font-medium">Tags internas</p>
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {card.tags.map((tag) =>
-                    editingTag === tag ? (
-                      <input
-                        key={tag}
-                        autoFocus
-                        value={tagEdit}
-                        onChange={(e) => setTagEdit(e.target.value)}
-                        onBlur={commitTagEdit}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') commitTagEdit()
-                          if (e.key === 'Escape') {
-                            // Esc would close the whole card; here it only cancels.
-                            e.stopPropagation()
-                            setEditingTag(null)
-                          }
-                        }}
-                        className="no-drag h-7 w-32 rounded-lg border border-primary/50 bg-surface-elevated px-2 text-xs focus:outline-none"
-                      />
-                    ) : (
-                      <span
-                        key={tag}
-                        onDoubleClick={() => {
-                          setEditingTag(tag)
-                          setTagEdit(tag)
-                        }}
-                        title="Duplo clique para editar"
-                        className="flex cursor-text select-none items-center gap-1 rounded-lg bg-surface-elevated px-2 py-1 text-xs"
-                      >
-                        #{tag}
-                        <button
-                          onClick={() =>
-                            patchWith((c) => ({ tags: c.tags.filter((x) => x !== tag) }))
-                          }
-                          title="Remover"
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    )
-                  )}
-                  {card.tags.length === 0 && (
-                    <span className="text-xs text-muted-foreground">
-                      Só para organizar aqui dentro.
-                    </span>
-                  )}
-                </div>
-                <Input
-                  value={tagDraft}
-                  onChange={(e) => setTagDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                  placeholder="Adicionar tag e Enter…"
-                  className="h-9 text-xs"
-                />
-
-                <TagPresets
-                  current={card.tags}
-                  draft={tagDraft}
-                  onPick={(tag) =>
-                    patchWith((c) => (c.tags.includes(tag) ? {} : { tags: [...c.tags, tag] }))
-                  }
-                  onClearDraft={() => setTagDraft('')}
-                />
               </div>
             </div>
           </div>
@@ -998,45 +862,6 @@ function linesToAssets(text: string, previous: CardAsset[]): CardAsset[] {
       const reused = spare.get(value)?.shift()
       return { id: reused?.id ?? uid(), label: value, value, kind: 'text' as const }
     })
-}
-
-/**
- * One-click tags.
- *
- * Two sources, deliberately: presets the user pinned, and the tags already in
- * use on other cards. The second costs nothing to maintain and covers the
- * common case — you almost always tag with something you've tagged before.
- */
-function TagPresets({
-  current,
-  draft,
-  onPick,
-  onClearDraft
-}: {
-  current: string[]
-  draft: string
-  onPick: (tag: string) => void
-  onClearDraft: () => void
-}): JSX.Element {
-  const cards = useAppStore((s) => s.cards)
-  const settings = useAppStore((s) => s.settings)
-  const saveSettings = useAppStore((s) => s.saveSettings)
-  const used = useMemo(() => byUse(cards.flatMap((c) => c.tags)), [cards])
-  return (
-    <QuickPicks
-      kind="tag"
-      current={current}
-      used={used}
-      presets={settings.cardTagPresets}
-      hidden={settings.cardTagHidden ?? []}
-      onPick={onPick}
-      onPresetsChange={(next) => void saveSettings({ cardTagPresets: next })}
-      onHiddenChange={(next) => void saveSettings({ cardTagHidden: next })}
-      draft={draft}
-      onClearDraft={onClearDraft}
-      suggestionLimit={8}
-    />
-  )
 }
 
 /**

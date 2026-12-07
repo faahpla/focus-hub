@@ -14,6 +14,7 @@ import {
 import { useAppStore } from '@/stores/app-store'
 import { useChannelsStore } from '@/stores/channels-store'
 import { useToastStore } from '@/stores/toast-store'
+import { orderBoards } from '../boards/board-order'
 import { AccountTile } from './account-tile'
 import { PlatformMark } from './platform-mark'
 import { SignInDialog } from './sign-in-dialog'
@@ -26,7 +27,11 @@ import { fmtCompact, fmtMoney } from './channel-utils'
  */
 export function ChannelsPage(): JSX.Element {
   const state = useChannelsStore((s) => s.state)
-  const boards = useAppStore((s) => s.boards).filter((b) => !b.archived)
+  const boardOrder = useAppStore((s) => s.settings.boardOrder)
+  const boards = orderBoards(
+    useAppStore((s) => s.boards).filter((b) => !b.archived),
+    boardOrder
+  )
   const connect = async (platform: Platform): Promise<void> => {
     const res = await window.focusHub.connectChannel(platform)
     const push = useToastStore.getState().push
@@ -194,7 +199,8 @@ function groupByBoard(
   accounts: ChannelAccount[],
   boards: Board[]
 ): { board?: Board; accounts: ChannelAccount[] }[] {
-  const order = [...boards].sort((a, b) => a.order - b.order)
+  // Already in the user's order.
+  const order = boards
   const groups = order
     .map((board) => ({ board, accounts: accounts.filter((a) => a.boardId === board.id) }))
     .filter((g) => g.accounts.length > 0)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   ChevronDown,
-  Clapperboard,
+  ChevronUp,
   KanbanSquare,
   Pencil,
   Plus,
@@ -22,9 +22,8 @@ import { DynamicIcon } from '@/components/dynamic-icon'
 import { useAppStore } from '@/stores/app-store'
 import { useBoardsUiStore } from '@/stores/boards-ui-store'
 import { BoardDialog } from './board-dialog'
+import { moveBoard, orderBoards } from './board-order'
 import { BoardView } from './board-view'
-import { CompilationShelf } from './compilation-shelf'
-import { canOnBoard } from './board-templates'
 import { JoinDialog } from '@/features/sharing/join-dialog'
 import { ShareDialog } from '@/features/sharing/share-dialog'
 
@@ -33,6 +32,8 @@ export function BoardsPage(): JSX.Element {
   const projects = useAppStore((s) => s.projects)
   const cards = useAppStore((s) => s.cards)
   const deleteBoard = useAppStore((s) => s.deleteBoard)
+  const boardOrder = useAppStore((s) => s.settings.boardOrder)
+  const saveSettings = useAppStore((s) => s.saveSettings)
 
   const selectedId = useBoardsUiStore((s) => s.selectedId)
   const setSelectedId = useBoardsUiStore((s) => s.select)
@@ -40,9 +41,12 @@ export function BoardsPage(): JSX.Element {
   const [editing, setEditing] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [joining, setJoining] = useState(false)
-  const [mounting, setMounting] = useState(false)
 
-  const active = boards.find((b) => b.id === selectedId) ?? boards[0]
+  const ordered = orderBoards(boards, boardOrder)
+  const active = boards.find((b) => b.id === selectedId) ?? ordered[0]
+
+  const move = (id: string, step: -1 | 1): void =>
+    void saveSettings({ boardOrder: moveBoard(ordered, id, step) })
 
   // Remember the board actually shown, which falls back to the first one
   // when the stored choice no longer exists.
@@ -58,8 +62,8 @@ export function BoardsPage(): JSX.Element {
         </div>
         <h2 className="text-xl font-semibold tracking-tight">Seus quadros moram aqui</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-          Arraste cards entre colunas para acompanhar cada etapa — e transforme qualquer card em
-          uma tarefa com sessão de foco quando for hora de trabalhar nele.
+          Arraste cards entre colunas para acompanhar cada etapa — e transforme qualquer card em uma
+          tarefa com sessão de foco quando for hora de trabalhar nele.
         </p>
         <Button variant="primary" className="mt-6" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> Criar meu primeiro quadro
@@ -69,9 +73,7 @@ export function BoardsPage(): JSX.Element {
           <Ticket className="h-4 w-4" /> Tenho um código de convite
         </Button>
 
-        {creating && (
-          <BoardDialog onClose={() => setCreating(false)} onCreated={setSelectedId} />
-        )}
+        {creating && <BoardDialog onClose={() => setCreating(false)} onCreated={setSelectedId} />}
         {joining && <JoinDialog onClose={() => setJoining(false)} onJoined={setSelectedId} />}
       </div>
     )
@@ -79,9 +81,7 @@ export function BoardsPage(): JSX.Element {
 
   const member = active?.shared?.role === 'member'
 
-  const project = active?.projectId
-    ? projects.find((p) => p.id === active.projectId)
-    : undefined
+  const project = active?.projectId ? projects.find((p) => p.id === active.projectId) : undefined
   const cardCount = active ? cards.filter((c) => c.boardId === active.id).length : 0
 
   return (
@@ -107,25 +107,45 @@ export function BoardsPage(): JSX.Element {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-[16rem]">
               <DropdownMenuLabel>Quadros</DropdownMenuLabel>
-              {boards.map((b) => (
+              {ordered.map((b, i) => (
                 <DropdownMenuItem
                   key={b.id}
                   active={b.id === active?.id}
                   onSelect={() => setSelectedId(b.id)}
+                  className="group"
                 >
-                  <span className="flex items-center gap-2">
-                    <DynamicIcon
-                      name={b.icon}
-                      className="h-4 w-4"
-                      style={{ color: `hsl(${b.color})` }}
-                    />
-                    {b.name}
-                    {b.shared && (
-                      <Users
-                        className="h-3 w-3 text-muted-foreground"
-                        aria-label="Compartilhado"
+                  <span className="flex w-full items-center">
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      <DynamicIcon
+                        name={b.icon}
+                        className="h-4 w-4"
+                        style={{ color: `hsl(${b.color})` }}
                       />
-                    )}
+                      {b.name}
+                      {b.shared && (
+                        <Users
+                          className="h-3 w-3 text-muted-foreground"
+                          aria-label="Compartilhado"
+                        />
+                      )}
+                    </span>
+                    {/* Reorder in place; the menu stays open while arranging. */}
+                    <span className="ml-2 flex shrink-0 items-center opacity-40 transition-opacity group-hover:opacity-100">
+                      <ReorderButton
+                        label="Subir"
+                        disabled={i === 0}
+                        onClick={() => move(b.id, -1)}
+                      >
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      </ReorderButton>
+                      <ReorderButton
+                        label="Descer"
+                        disabled={i === ordered.length - 1}
+                        onClick={() => move(b.id, 1)}
+                      >
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </ReorderButton>
+                    </span>
                   </span>
                 </DropdownMenuItem>
               ))}
@@ -168,12 +188,6 @@ export function BoardsPage(): JSX.Element {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* Join 2–3 shorts of this board into one TikTok. */}
-          {active && canOnBoard(active, 'createCards') && (
-            <Button size="sm" variant="secondary" onClick={() => setMounting(true)}>
-              <Clapperboard className="h-3.5 w-3.5" /> Montar TikTok
-            </Button>
-          )}
           <Button size="sm" variant="secondary" onClick={() => setSharing(true)}>
             <Users className="h-3.5 w-3.5" /> {active?.shared ? 'Acesso' : 'Compartilhar'}
           </Button>
@@ -230,8 +244,37 @@ export function BoardsPage(): JSX.Element {
       {creating && <BoardDialog onClose={() => setCreating(false)} onCreated={setSelectedId} />}
       {editing && active && <BoardDialog board={active} onClose={() => setEditing(false)} />}
       {sharing && active && <ShareDialog board={active} onClose={() => setSharing(false)} />}
-      {mounting && active && <CompilationShelf board={active} onClose={() => setMounting(false)} />}
       {joining && <JoinDialog onClose={() => setJoining(false)} onJoined={setSelectedId} />}
     </div>
+  )
+}
+
+/** A small arrow inside a menu row that moves the row without picking it. */
+function ReorderButton({
+  label,
+  disabled,
+  onClick,
+  children
+}: {
+  label: string
+  disabled: boolean
+  onClick: () => void
+  children: React.ReactNode
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      title={label}
+      disabled={disabled}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onClick()
+      }}
+      className="no-drag rounded p-0.5 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+    >
+      {children}
+    </button>
   )
 }

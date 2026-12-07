@@ -30,6 +30,15 @@ import { noteFromText } from '../../shared/brain'
 const DEFAULT_STEP_PRESETS = ['Roteiro', 'Gravação', 'Edição', 'Thumb', 'Publicar']
 
 const now = (): string => new Date().toISOString()
+
+/** Every new card starts with the production steps, unless it already brings its own. */
+function withDefaultSteps(card: BoardCard): BoardCard {
+  if (card.checklist?.length) return card
+  return {
+    ...card,
+    checklist: DEFAULT_STEP_PRESETS.map((label) => ({ id: randomUUID(), label, done: false }))
+  }
+}
 const today = (): string => new Date().toISOString().slice(0, 10)
 
 const DEFAULT_SETTINGS: Settings = {
@@ -63,13 +72,38 @@ const DEFAULT_STATS: Stats = {
   longestSessionSeconds: 0,
   days: [],
   achievements: [
-    { id: 'first-session', title: 'Primeiro Foco', description: 'Complete sua primeira sessão', icon: 'Sparkles' },
+    {
+      id: 'first-session',
+      title: 'Primeiro Foco',
+      description: 'Complete sua primeira sessão',
+      icon: 'Sparkles'
+    },
     { id: 'hours-10', title: '10 Horas', description: 'Acumule 10 horas de foco', icon: 'Flame' },
     { id: 'hours-50', title: '50 Horas', description: 'Acumule 50 horas de foco', icon: 'Zap' },
-    { id: 'hours-100', title: '100 Horas', description: 'Acumule 100 horas de foco', icon: 'Trophy' },
-    { id: 'streak-7', title: 'Semana de Ferro', description: '7 dias consecutivos', icon: 'Calendar' },
-    { id: 'streak-30', title: 'Mês Impecável', description: '30 dias consecutivos', icon: 'CalendarCheck' },
-    { id: 'streak-100', title: 'Lenda do Foco', description: '100 dias consecutivos', icon: 'Crown' }
+    {
+      id: 'hours-100',
+      title: '100 Horas',
+      description: 'Acumule 100 horas de foco',
+      icon: 'Trophy'
+    },
+    {
+      id: 'streak-7',
+      title: 'Semana de Ferro',
+      description: '7 dias consecutivos',
+      icon: 'Calendar'
+    },
+    {
+      id: 'streak-30',
+      title: 'Mês Impecável',
+      description: '30 dias consecutivos',
+      icon: 'CalendarCheck'
+    },
+    {
+      id: 'streak-100',
+      title: 'Lenda do Foco',
+      description: '100 dias consecutivos',
+      icon: 'Crown'
+    }
   ]
 }
 
@@ -328,9 +362,7 @@ export class Repository {
     const owned = data.tasks.filter((t) => t.cardId)
     if (owned.length > 0) {
       for (const card of data.cards) {
-        const steps = owned
-          .filter((t) => t.cardId === card.id)
-          .sort((a, b) => a.order - b.order)
+        const steps = owned.filter((t) => t.cardId === card.id).sort((a, b) => a.order - b.order)
         if (steps.length === 0) continue
         const items = card.checklist ?? []
         for (const step of steps) {
@@ -430,7 +462,9 @@ export class Repository {
         fin.transactions = fin.transactions.map((t) =>
           t.cardId === id ? { ...t, cardId: undefined } : t
         )
-        fin.recurring = fin.recurring.map((r) => (r.cardId === id ? { ...r, cardId: undefined } : r))
+        fin.recurring = fin.recurring.map((r) =>
+          r.cardId === id ? { ...r, cardId: undefined } : r
+        )
         break
       case 'categories': {
         // Subcategories of a removed parent are promoted, not destroyed.
@@ -610,7 +644,7 @@ export class Repository {
     const idx = data.cards.findIndex((c) => c.id === card.id)
     card.updatedAt = now()
     if (idx >= 0) data.cards[idx] = card
-    else data.cards.push(card)
+    else data.cards.push(withDefaultSteps(card))
     return this.setAll(data)
   }
 
@@ -618,7 +652,10 @@ export class Repository {
   saveCards(cards: BoardCard[]): AppData {
     const data = this.getAll()
     const byId = new Map(data.cards.map((c) => [c.id, c]))
-    for (const card of cards) byId.set(card.id, { ...card, updatedAt: now() })
+    for (const card of cards) {
+      const fresh = byId.has(card.id) ? card : withDefaultSteps(card)
+      byId.set(card.id, { ...fresh, updatedAt: now() })
+    }
     data.cards = Array.from(byId.values())
     return this.setAll(data)
   }
