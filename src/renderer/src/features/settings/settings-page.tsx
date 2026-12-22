@@ -6,12 +6,8 @@ import {
   FolderOpen,
   History,
   RefreshCw,
-  ShieldCheck,
-  ShieldAlert,
   SlidersHorizontal,
   Palette,
-  Zap,
-  Music,
   UserRound,
   Database
 } from 'lucide-react'
@@ -19,21 +15,19 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Slider } from '@/components/ui/slider'
 import { ProgressBar } from '@/components/ui/progress-bar'
-import { MusicSourcesEditor } from '@/features/music/music-sources-editor'
-import { AppListEditor, SiteListEditor } from '@/features/projects/list-editors'
 import { useAppStore } from '@/stores/app-store'
 import { useToastStore } from '@/stores/toast-store'
 import { useSyncStore } from '@/stores/sync-store'
 import { AccountForm } from '@/features/sharing/account-form'
 import type { SyncState } from '@shared/sync'
 import type { BackupInfo, ThemeName, UpdateStatus } from '@shared/types'
+import { APP_NAME } from '@/components/brand'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const THEMES: { id: ThemeName; label: string; bg: string; dot: string }[] = [
-  { id: 'dark', label: 'Dark', bg: '#0a0a0f', dot: '#7c6cf6' },
+  { id: 'dark', label: 'Dark', bg: '#0f0f11', dot: '#7c6cf6' },
   { id: 'oled', label: 'OLED', bg: '#000000', dot: '#7c6cf6' },
   { id: 'graphite', label: 'Graphite', bg: '#1a1d21', dot: '#5b8def' },
   { id: 'midnight', label: 'Midnight', bg: '#0b1020', dot: '#8b7cff' }
@@ -53,11 +47,9 @@ const ACCENTS = [
 const FONTS = ['Inter', 'system-ui', 'Segoe UI', 'JetBrains Mono']
 
 const TABS = [
-  { id: 'geral', label: 'Geral', hint: 'Avisos, volume, tela inicial', icon: SlidersHorizontal },
+  { id: 'geral', label: 'Geral', hint: 'Janela e tela inicial', icon: SlidersHorizontal },
   { id: 'aparencia', label: 'Aparência', hint: 'Tema, cor e fonte', icon: Palette },
-  { id: 'foco', label: 'Modo Flow', hint: 'Bloqueios e administrador', icon: Zap },
-  { id: 'musica', label: 'Música', hint: 'Fontes do YouTube', icon: Music },
-  { id: 'conta', label: 'Conta', hint: 'Quadros compartilhados', icon: UserRound },
+  { id: 'conta', label: 'Conta', hint: 'Espaços compartilhados', icon: UserRound },
   { id: 'dados', label: 'Dados e versão', hint: 'Backup e atualizações', icon: Database }
 ] as const
 
@@ -91,7 +83,6 @@ export function SettingsPage(): JSX.Element {
   }
   const [appInfo, setAppInfo] = useState<{
     isPackaged: boolean
-    elevated: boolean
     version: string
   } | null>(null)
 
@@ -113,7 +104,7 @@ export function SettingsPage(): JSX.Element {
       pushToast({
         title: 'Dados importados',
         lines: [
-          `${res.data.projects.length} projetos, ${res.data.boards.length} quadros, ${res.data.cards.length} cards.`,
+          `${res.data.boards.length} espaços, ${res.data.cards.length} cards, ${res.data.brainNotes.length} notas.`,
           'O estado anterior virou backup, dá para voltar atrás.'
         ],
         variant: 'success'
@@ -127,7 +118,7 @@ export function SettingsPage(): JSX.Element {
 
   return (
     <div>
-      <PageHeader title="Ajustes" subtitle="Deixe o Focus HUB do seu jeito." />
+      <PageHeader title="Ajustes" subtitle="Deixe o Shikai do seu jeito." />
 
       {/* One topic at a time, picked on the left — no more scrolling past everything. */}
       <div className="flex gap-8 px-8 pb-24">
@@ -153,7 +144,8 @@ export function SettingsPage(): JSX.Element {
             </button>
           ))}
           <p className="mt-4 px-3 text-[11px] text-muted-foreground">
-            Focus HUB{appInfo?.version ? ` · v${appInfo.version}` : ''}
+            {APP_NAME}
+            {appInfo?.version ? ` · v${appInfo.version}` : ''}
           </p>
         </nav>
 
@@ -161,26 +153,6 @@ export function SettingsPage(): JSX.Element {
           {tab === 'geral' && (
             <>
               <Section title="Comportamento">
-                <Row label="Volume principal">
-                  <div className="flex w-48 items-center gap-3">
-                    <Slider
-                      value={[settings.masterVolume]}
-                      min={0}
-                      max={1}
-                      step={0.01}
-                      onValueChange={([v]) => saveSettings({ masterVolume: v })}
-                    />
-                    <span className="w-8 text-right text-xs tabular text-muted-foreground">
-                      {Math.round(settings.masterVolume * 100)}
-                    </span>
-                  </div>
-                </Row>
-                <ToggleRow
-                  label="Notificações"
-                  desc="Avisos de 10, 5 e 1 minuto e fim da sessão."
-                  checked={settings.notificationsEnabled}
-                  onChange={(v) => saveSettings({ notificationsEnabled: v })}
-                />
                 <ToggleRow
                   label="Minimizar para a bandeja"
                   desc="Fechar a janela mantém o app rodando na bandeja."
@@ -192,6 +164,15 @@ export function SettingsPage(): JSX.Element {
                     Ctrl + Shift + Space
                   </kbd>
                 </Row>
+              </Section>
+
+              <Section title="Barra lateral">
+                <ToggleRow
+                  label="Hábitos e metas"
+                  desc="Com algum criado, aparece sozinho."
+                  checked={!!settings.showHabits}
+                  onChange={(v) => saveSettings({ showHabits: v })}
+                />
               </Section>
 
               <Section title="Tela inicial">
@@ -212,12 +193,6 @@ export function SettingsPage(): JSX.Element {
                   desc="Quanto do dia as tarefas já ocupam. Só aparece quando há tarefas."
                   checked={planner.showCapacityOnToday}
                   onChange={(v) => void savePlannerSettings({ showCapacityOnToday: v })}
-                />
-                <ToggleRow
-                  label="Timer de foco"
-                  desc="O timer completo. Um foco rodando já aparece no topo e na barra da janela."
-                  checked={planner.showTimerOnToday}
-                  onChange={(v) => void savePlannerSettings({ showTimerOnToday: v })}
                 />
               </Section>
             </>
@@ -277,157 +252,12 @@ export function SettingsPage(): JSX.Element {
                     ))}
                   </select>
                 </Row>
-                <Row label="Formato do cronômetro">
-                  <div className="flex gap-1.5">
-                    {(['mm:ss', 'hh:mm:ss'] as const).map((fmt) => (
-                      <button
-                        key={fmt}
-                        onClick={() => saveSettings({ timerFormat: fmt })}
-                        className={cn(
-                          'h-9 rounded-lg px-3 text-sm transition-colors',
-                          settings.timerFormat === fmt
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-surface-elevated text-muted-foreground hover:text-foreground'
-                        )}
-                      >
-                        {fmt}
-                      </button>
-                    ))}
-                  </div>
-                </Row>
-              </Section>
-            </>
-          )}
-          {tab === 'foco' && (
-            <>
-              <Section title="Modo Flow">
-                <div className="px-5 py-4">
-                  <p className="mb-4 text-xs text-muted-foreground">
-                    Vale para <strong className="text-foreground">toda</strong> sessão de foco, com
-                    ou sem projeto. Um projeto pode acrescentar mais itens aos daqui.
-                  </p>
-                  <div className="space-y-5">
-                    <StackedField
-                      label="Bloquear sites"
-                      hint={
-                        appInfo?.elevated
-                          ? 'Escreve no arquivo hosts durante a sessão e desfaz ao terminar.'
-                          : 'Precisa de administrador — veja a seção abaixo.'
-                      }
-                    >
-                      <SiteListEditor
-                        value={settings.flow.blockSites}
-                        onChange={(blockSites) =>
-                          saveSettings({ flow: { ...settings.flow, blockSites } })
-                        }
-                        placeholder="youtube.com"
-                      />
-                    </StackedField>
-                    <StackedField label="Fechar aplicativos" hint="Encerrados ao começar a sessão.">
-                      <AppListEditor
-                        value={settings.flow.closeApps}
-                        onChange={(closeApps) =>
-                          saveSettings({ flow: { ...settings.flow, closeApps } })
-                        }
-                        placeholder="Discord.exe"
-                      />
-                    </StackedField>
-                    <StackedField label="Abrir aplicativos" hint="Iniciados ao começar a sessão.">
-                      <AppListEditor
-                        value={settings.flow.launchApps}
-                        onChange={(launchApps) =>
-                          saveSettings({ flow: { ...settings.flow, launchApps } })
-                        }
-                        placeholder="C:\\...\\App.exe"
-                      />
-                    </StackedField>
-                    <StackedField
-                      label="Sites permitidos"
-                      hint="Abertos automaticamente ao iniciar."
-                    >
-                      <SiteListEditor
-                        value={settings.flow.allowSites}
-                        onChange={(allowSites) =>
-                          saveSettings({ flow: { ...settings.flow, allowSites } })
-                        }
-                        placeholder="docs.google.com"
-                      />
-                    </StackedField>
-                  </div>
-                </div>
-                <ToggleRow
-                  label="Entrar em Ultra Focus"
-                  desc="Vai direto para a tela minimalista ao iniciar (sem projeto selecionado)."
-                  checked={settings.flow.ultraFocus}
-                  onChange={(ultraFocus) =>
-                    saveSettings({ flow: { ...settings.flow, ultraFocus } })
-                  }
-                />
-              </Section>
-
-              <Section title="Administrador">
-                <Row
-                  label="Status"
-                  desc="Necessário para o bloqueio de sites (edição do arquivo hosts)."
-                >
-                  <span
-                    className={cn(
-                      'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
-                      appInfo?.elevated
-                        ? 'border-success/30 bg-success/10 text-success'
-                        : 'border-orange-500/30 bg-orange-500/10 text-orange-400'
-                    )}
-                  >
-                    {appInfo?.elevated ? (
-                      <>
-                        <ShieldCheck className="h-3.5 w-3.5" /> Administrador
-                      </>
-                    ) : (
-                      <>
-                        <ShieldAlert className="h-3.5 w-3.5" /> Sem privilégios
-                      </>
-                    )}
-                  </span>
-                </Row>
-                {appInfo?.elevated && (
-                  <Row
-                    label="Sair do modo administrador"
-                    desc="Como administrador, o Windows não deixa a Ferramenta de Recorte aparecer sobre o app, e abrir de novo pelo atalho não traz esta janela de volta. Feche aqui e abra pelo atalho."
-                  >
-                    <Button variant="primary" onClick={() => window.focusHub.relaunchNormal()}>
-                      <ShieldAlert className="h-4 w-4" /> Fechar o app
-                    </Button>
-                  </Row>
-                )}
-                <Row
-                  label="Elevar agora"
-                  desc={
-                    appInfo && !appInfo.isPackaged
-                      ? 'Em desenvolvimento, use o atalho start-app.bat (abre como admin).'
-                      : 'Reinicia o app pedindo permissão de administrador.'
-                  }
-                >
-                  <Button
-                    variant="secondary"
-                    disabled={!appInfo || appInfo.elevated || !appInfo.isPackaged}
-                    onClick={() => window.focusHub.relaunchElevated()}
-                  >
-                    <ShieldCheck className="h-4 w-4" /> Reiniciar como admin
-                  </Button>
-                </Row>
-              </Section>
-            </>
-          )}
-          {tab === 'musica' && (
-            <>
-              <Section title="Música (YouTube)">
-                <MusicSourcesEditor />
               </Section>
             </>
           )}
           {tab === 'conta' && (
             <>
-              <Section title="Conta e quadros compartilhados">
+              <Section title="Conta e espaços compartilhados">
                 <AccountRow />
               </Section>
             </>
@@ -529,8 +359,8 @@ function AutoBackupsRow(): JSX.Element {
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium">{formatDateTime(b.savedAt)}</p>
                 <p className="truncate text-[11px] text-muted-foreground">
-                  {b.reason} · {b.boards} quadros · {b.cards} cards · {b.tasks} tarefas · {b.ideas}{' '}
-                  ideias
+                  {b.reason} · {b.boards} espaços · {b.cards} cards · {b.notes} notas · {b.tasks}{' '}
+                  tarefas
                 </p>
               </div>
               {confirming === b.file ? (
@@ -677,7 +507,7 @@ function AccountRow(): JSX.Element {
   if (status.state === 'unconfigured') {
     return (
       <div className="px-5 py-4 text-sm text-muted-foreground">
-        Esta cópia do Focus HUB foi gerada sem a conexão com o servidor, então o compartilhamento de
+        Esta cópia do Shikai foi gerada sem a conexão com o servidor, então o compartilhamento de
         quadros não está disponível nela.
       </div>
     )
@@ -756,27 +586,6 @@ function Row({
         {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
       </div>
       <div className="shrink-0">{children}</div>
-    </div>
-  )
-}
-
-/** A label + full-width editor, for controls too wide to sit beside their label. */
-function StackedField({
-  label,
-  hint,
-  children
-}: {
-  label: string
-  hint?: string
-  children: React.ReactNode
-}): JSX.Element {
-  return (
-    <div>
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <label className="text-sm font-medium">{label}</label>
-        {hint && <span className="text-right text-[11px] text-muted-foreground">{hint}</span>}
-      </div>
-      {children}
     </div>
   )
 }

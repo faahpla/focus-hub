@@ -19,6 +19,12 @@ export function useThemeEffect(): void {
   }, [accent])
 
   useEffect(() => {
-    if (font) document.documentElement.style.setProperty('--font-sans', `'${font}', system-ui, sans-serif`)
+    // The bundled Inter registers itself under its variable name.
+    const family = font === 'Inter' ? 'Inter Variable' : font
+    if (family)
+      document.documentElement.style.setProperty(
+        '--font-sans',
+        `'${family}', system-ui, sans-serif`
+      )
   }, [font])
 }

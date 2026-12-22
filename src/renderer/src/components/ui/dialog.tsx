@@ -10,7 +10,7 @@ export const DialogClose = DialogPrimitive.Close
 export const DialogContent = forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
->(({ className, children, hideClose, onInteractOutside, ...props }, ref) => (
+>(({ className, children, hideClose, onInteractOutside, onOpenAutoFocus, ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-fade-in" />
     <DialogPrimitive.Content
@@ -26,6 +26,18 @@ export const DialogContent = forwardRef<
         const target = (e.detail.originalEvent.target ?? e.target) as Element | null
         if (target?.closest?.('[data-titlebar], [data-toasts]')) e.preventDefault()
         else onInteractOutside?.(e)
+      }}
+      // Opened from a menu, the menu takes the focus back before the field's
+      // own autoFocus sticks, and the first button would get it instead.
+      onOpenAutoFocus={(e) => {
+        onOpenAutoFocus?.(e)
+        if (e.defaultPrevented) return
+        const field = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+          '[data-autofocus]'
+        )
+        if (!field) return
+        e.preventDefault()
+        field.focus()
       }}
       {...props}
     >

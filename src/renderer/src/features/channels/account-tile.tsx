@@ -73,7 +73,7 @@ export function AccountTile({
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Canal (quadro)</DropdownMenuLabel>
+            <DropdownMenuLabel>Canal (espaço)</DropdownMenuLabel>
             {boards.map((b) => (
               <DropdownMenuItem
                 key={b.id}

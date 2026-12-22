@@ -148,7 +148,9 @@ export function AccountsPage(): JSX.Element {
       {transferring && (
         <TransactionDialog defaultType="transfer" onClose={() => setTransferring(false)} />
       )}
-      {editingTx && <TransactionDialog transaction={editingTx} onClose={() => setEditingTx(null)} />}
+      {editingTx && (
+        <TransactionDialog transaction={editingTx} onClose={() => setEditingTx(null)} />
+      )}
     </div>
   )
 }
@@ -168,7 +170,7 @@ function EmptyState({
       <h2 className="text-xl font-semibold tracking-tight">Comece pelas suas contas</h2>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">
         Cadastre onde seu dinheiro fica — carteira, banco, conta PJ — com o saldo de hoje. Todo o
-        resto do Finance HUB parte daí.
+        resto das finanças parte daí.
       </p>
       <Button variant="primary" className="mt-6" onClick={onCreate}>
         <Wallet className="h-4 w-4" /> Criar primeira conta

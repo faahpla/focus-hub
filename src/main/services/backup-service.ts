@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import type { AppData, BackupInfo } from '../../shared/types'
 
@@ -15,8 +22,7 @@ interface BackupFile {
 const DOCUMENT_LISTS = ['projects', 'tasks', 'ideas', 'boards', 'cards', 'sessions'] as const
 
 export type ParsedBackup =
-  | { ok: true; data: AppData }
-  | { ok: false; reason: 'invalid-json' | 'not-a-backup' }
+  { ok: true; data: AppData } | { ok: false; reason: 'invalid-json' | 'not-a-backup' }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -125,7 +131,7 @@ export class BackupService {
         boards: parsed.data.boards?.length ?? 0,
         cards: parsed.data.cards?.length ?? 0,
         tasks: parsed.data.tasks?.length ?? 0,
-        ideas: parsed.data.ideas?.length ?? 0,
+        notes: parsed.data.brainNotes?.length ?? 0,
         transactions: parsed.data.finance?.transactions?.length ?? 0
       })
     }

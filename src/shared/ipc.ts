@@ -10,13 +10,7 @@ import type {
   BoardCard,
   BrainNote,
   BrainTopic,
-  FlowApplyResult,
-  FlowConfig,
-  Idea,
-  Project,
-  Session,
   Settings,
-  Stats,
   Task,
   UpdateStatus
 } from './types'
@@ -35,23 +29,20 @@ import type {
 export const IPC = {
   // Data / persistence
   DATA_GET_ALL: 'data:getAll',
-  PROJECTS_SAVE: 'projects:save',
-  PROJECTS_DELETE: 'projects:delete',
   TASKS_SAVE: 'tasks:save',
   TASKS_SAVE_MANY: 'tasks:saveMany',
   TASKS_DELETE: 'tasks:delete',
-  IDEAS_SAVE: 'ideas:save',
-  IDEAS_DELETE: 'ideas:delete',
   BRAIN_SAVE_NOTES: 'brain:saveNotes',
-  BRAIN_DELETE_NOTE: 'brain:deleteNote',
+  BRAIN_TRASH_NOTE: 'brain:trashNote',
+  BRAIN_RESTORE_NOTE: 'brain:restoreNote',
+  BRAIN_PURGE_TRASH: 'brain:purgeTrash',
+  BRAIN_TO_CARD: 'brain:toCard',
   BRAIN_SAVE_TOPICS: 'brain:saveTopics',
   BOARDS_SAVE: 'boards:save',
   BOARDS_DELETE: 'boards:delete',
   CARDS_SAVE: 'cards:save',
   CARDS_SAVE_MANY: 'cards:saveMany',
   CARDS_DELETE: 'cards:delete',
-  SESSIONS_RECORD: 'sessions:record',
-  STATS_SAVE: 'stats:save',
   SETTINGS_SAVE: 'settings:save',
   BACKUP_EXPORT: 'backup:export',
   BACKUP_IMPORT: 'backup:import',
@@ -59,7 +50,7 @@ export const IPC = {
   BACKUPS_RESTORE: 'backups:restore',
   BACKUPS_OPEN_DIR: 'backups:openDir',
 
-  // Finance HUB — one generic path per operation, addressed by entity name.
+  // Finance — one generic path per operation, addressed by entity name.
   FINANCE_SAVE: 'finance:save',
   FINANCE_DELETE: 'finance:delete',
   FINANCE_DELETE_MANY_TX: 'finance:deleteTransactions',
@@ -67,18 +58,13 @@ export const IPC = {
   FINANCE_SETTINGS_SAVE: 'finance:saveSettings',
   FINANCE_EXPORT_CSV: 'finance:exportCsv',
 
-  // Focus Planner
+  // Planner
   PLANNER_SAVE: 'planner:save',
   PLANNER_DELETE: 'planner:delete',
   PLANNER_SETTINGS_SAVE: 'planner:saveSettings',
 
-  // Flow / OS integration
-  FLOW_APPLY: 'flow:apply',
-  FLOW_RELEASE: 'flow:release',
-  FLOW_IS_ELEVATED: 'flow:isElevated',
+  // App
   APP_GET_INFO: 'app:getInfo',
-  APP_RELAUNCH_NORMAL: 'app:relaunchNormal',
-  APP_RELAUNCH_ELEVATED: 'app:relaunchElevated',
 
   // Updates
   UPDATE_GET_STATUS: 'update:getStatus',
@@ -91,7 +77,7 @@ export const IPC = {
   WIN_MINIMIZE: 'win:minimize',
   WIN_MAXIMIZE: 'win:maximize',
   WIN_CLOSE: 'win:close',
-  WIN_ULTRA: 'win:ultraFocus',
+  WIN_FULLSCREEN: 'win:fullScreen',
 
   // Shared boards (Supabase)
   SYNC_STATUS: 'sync:status',
@@ -133,9 +119,6 @@ export const IPC = {
   QUICK_CAPTURE_CLOSE: 'quickCapture:close',
 
   // Events pushed from main -> renderer
-  EVT_QUICK_CAPTURE_OPEN: 'evt:quickCaptureOpen',
-  EVT_TRAY_NEW_SESSION: 'evt:trayNewSession',
-  EVT_GLOBAL_TOGGLE_PAUSE: 'evt:globalTogglePause',
   EVT_DATA_CHANGED: 'evt:dataChanged',
   EVT_UPDATE_STATUS: 'evt:updateStatus',
   EVT_SYNC_STATUS: 'evt:syncStatus',
@@ -144,23 +127,27 @@ export const IPC = {
 
 export interface FocusHubApi {
   getAllData(): Promise<AppData>
-  saveProject(project: Project): Promise<AppData>
-  deleteProject(id: string): Promise<AppData>
   saveTask(task: Task): Promise<AppData>
   saveTasks(tasks: Task[]): Promise<AppData>
   deleteTask(id: string): Promise<AppData>
-  saveIdea(idea: Idea): Promise<AppData>
   saveBrainNotes(notes: BrainNote[]): Promise<AppData>
-  deleteBrainNote(id: string): Promise<AppData>
+  /** To the trash, with the pages under it. */
+  trashBrainNote(id: string): Promise<AppData>
+  /** Back from the trash, with the pages that went along. */
+  restoreBrainNote(id: string): Promise<AppData>
+  /** Delete one note in the trash for good, or all of them. */
+  purgeBrainTrash(id?: string): Promise<AppData>
+  /**
+   * Turn a note into this card. The note goes to the trash only once the
+   * card is really on the board; a refused write leaves the note alone.
+   */
+  noteToCard(noteId: string, card: BoardCard): Promise<{ ok: boolean; data: AppData }>
   saveBrainTopics(topics: BrainTopic[]): Promise<AppData>
-  deleteIdea(id: string): Promise<AppData>
   saveBoard(board: Board): Promise<AppData>
   deleteBoard(id: string): Promise<AppData>
   saveCard(card: BoardCard): Promise<AppData>
   saveCards(cards: BoardCard[]): Promise<AppData>
   deleteCard(id: string): Promise<AppData>
-  recordSession(session: Session): Promise<AppData>
-  saveStats(stats: Stats): Promise<AppData>
   saveSettings(settings: Settings): Promise<AppData>
   exportBackup(): Promise<{ ok: boolean; path?: string }>
   importBackup(): Promise<{ ok: boolean; data?: AppData; error?: string }>
@@ -188,13 +175,7 @@ export interface FocusHubApi {
   deletePlanner(entity: PlannerEntity, id: string): Promise<AppData>
   savePlannerSettings(settings: PlannerSettings): Promise<AppData>
 
-  applyFlow(config: FlowConfig): Promise<FlowApplyResult>
-  releaseFlow(): Promise<void>
-  isElevated(): Promise<boolean>
-  getAppInfo(): Promise<{ isPackaged: boolean; elevated: boolean; version: string }>
-  relaunchElevated(): void
-  /** Close the app so it can be reopened without administrator rights. */
-  relaunchNormal(): void
+  getAppInfo(): Promise<{ isPackaged: boolean; version: string }>
 
   getUpdateStatus(): Promise<UpdateStatus>
   checkForUpdate(): Promise<UpdateStatus>
@@ -208,16 +189,12 @@ export interface FocusHubApi {
   minimize(): void
   toggleMaximize(): void
   close(): void
-  setUltraFocus(enabled: boolean): void
   /** The window in or out of full screen, for the script reader. */
   setFullScreen(enabled: boolean): void
 
   saveQuickIdea(content: string): Promise<void>
   closeQuickCapture(): void
 
-  onQuickCaptureOpen(cb: () => void): () => void
-  onTrayNewSession(cb: () => void): () => void
-  onGlobalTogglePause(cb: () => void): () => void
   onDataChanged(cb: (data: AppData) => void): () => void
 
   // Shared boards. Everything here touches only boards the user shares.
@@ -256,7 +233,7 @@ export interface FocusHubApi {
   attachFiles(cardId: string): Promise<SyncResult & { count?: number }>
   /** Attach files dropped on the card, same rules as attachFiles. */
   attachDroppedFiles(cardId: string, files: File[]): Promise<SyncResult & { count?: number }>
-  /** Save one attachment, or all of a card's, to Downloads/Focus HUB and open the folder. */
+  /** Save one attachment, or all of a card's, to Downloads/Shikai and open the folder. */
   downloadAttachments(
     cardId: string,
     attachmentId?: string
@@ -269,7 +246,7 @@ export interface FocusHubApi {
   removeAttachment(cardId: string, attachmentId: string): Promise<SyncResult>
 
   /**
-   * Save text as a .txt in Downloads/Focus HUB/<folder>/<name>.txt. Never
+   * Save text as a .txt in Downloads/Shikai/<folder>/<name>.txt. Never
    * overwrites: a name already there gets " (2)", " (3)"…
    */
   exportText(
@@ -277,7 +254,7 @@ export interface FocusHubApi {
     name: string,
     text: string
   ): Promise<{ ok: boolean; path?: string; error?: string }>
-  /** Show an exported file in Explorer. Only paths under Downloads/Focus HUB. */
+  /** Show an exported file in Explorer. Only paths under Downloads/Shikai. */
   revealExport(path: string): void
   /**
    * "Exportar tudo": the card's attached files into the same folder as its

@@ -61,8 +61,8 @@ export function JoinDialog({
 
         {status.state === 'unconfigured' ? (
           <p className="text-sm text-muted-foreground">
-            Esta cópia do Focus HUB foi gerada sem a conexão com o servidor, então não dá para
-            entrar em quadros compartilhados nela.
+            Esta cópia do Shikai foi gerada sem a conexão com o servidor, então não dá para entrar
+            em quadros compartilhados nela.
           </p>
         ) : status.state === 'signed-out' ? (
           <div className="space-y-3">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -7,14 +7,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DynamicIcon, PROJECT_ICONS } from '@/components/dynamic-icon'
@@ -24,8 +16,8 @@ import { BOARD_TEMPLATES, COLUMN_COLORS, makeBoard } from './board-templates'
 import { cn } from '@/lib/utils'
 
 /**
- * Create a new board from a template, or edit an existing one's identity
- * (name, icon, color, project link). Columns are edited on the board itself.
+ * Create a space with its board from a template, or edit an existing one's identity
+ * (name, icon, color). Columns are edited on the board itself.
  */
 export function BoardDialog({
   board,
@@ -36,7 +28,6 @@ export function BoardDialog({
   onClose: () => void
   onCreated?: (id: string) => void
 }): JSX.Element {
-  const projects = useAppStore((s) => s.projects)
   const saveBoard = useAppStore((s) => s.saveBoard)
   const editing = Boolean(board)
 
@@ -46,10 +37,6 @@ export function BoardDialog({
   const [name, setName] = useState(board?.name ?? '')
   const [icon, setIcon] = useState(board?.icon ?? template.icon)
   const [color, setColor] = useState(board?.color ?? template.color)
-  const [projectId, setProjectId] = useState<string | undefined>(board?.projectId)
-
-  const activeProjects = projects.filter((p) => !p.archived)
-  const linkedProject = activeProjects.find((p) => p.id === projectId)
 
   const pickTemplate = (id: string): void => {
     const t = BOARD_TEMPLATES.find((x) => x.id === id)
@@ -59,13 +46,14 @@ export function BoardDialog({
     setColor(t.color)
   }
 
-  const submit = (): void => {
+  const submit = async (): Promise<void> => {
     const finalName = name.trim() || (editing ? board!.name : template.name)
     if (editing && board) {
-      void saveBoard({ ...board, name: finalName, icon, color, projectId })
+      void saveBoard({ ...board, name: finalName, icon, color })
     } else {
-      const created = makeBoard(template, { name: finalName, icon, color, projectId })
-      void saveBoard(created)
+      const created = makeBoard(template, { name: finalName, icon, color })
+      // Saved first: opening a space that isn't there yet falls back to another.
+      await saveBoard(created)
       onCreated?.(created.id)
     }
     onClose()
@@ -75,11 +63,11 @@ export function BoardDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto scrollbar-thin">
         <DialogHeader>
-          <DialogTitle>{editing ? 'Editar quadro' : 'Novo quadro'}</DialogTitle>
+          <DialogTitle>{editing ? 'Editar espaço' : 'Novo espaço'}</DialogTitle>
           <DialogDescription>
             {editing
-              ? 'Mude o nome, o visual e o projeto vinculado.'
-              : 'Escolha um modelo de colunas — dá pra ajustar tudo depois.'}
+              ? 'Mude o nome e o visual.'
+              : 'Um canal ou projeto, com quadro e páginas. As etapas do quadro você ajusta depois.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -121,7 +109,7 @@ export function BoardDialog({
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
+              onKeyDown={(e) => e.key === 'Enter' && void submit()}
               placeholder={editing ? board?.name : template.name}
             />
           </div>
@@ -135,7 +123,8 @@ export function BoardDialog({
                   onClick={() => setColor(c)}
                   className={cn(
                     'no-drag h-7 w-7 rounded-full transition-transform hover:scale-110',
-                    color === c && 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-surface-elevated'
+                    color === c &&
+                      'ring-2 ring-foreground/70 ring-offset-2 ring-offset-surface-elevated'
                   )}
                   style={{ backgroundColor: `hsl(${c})` }}
                   aria-label={`Cor ${c}`}
@@ -163,73 +152,14 @@ export function BoardDialog({
               ))}
             </div>
           </div>
-
-          <div>
-            <p className="mb-1 text-sm font-medium">Projeto vinculado</p>
-            <p className="mb-2 text-xs text-muted-foreground">
-              Opcional. Com um projeto vinculado, os cards viram tarefas dele em 1 clique.
-            </p>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="no-drag flex h-10 w-full items-center justify-between rounded-xl border border-input bg-surface/60 px-3.5 text-sm transition-colors hover:bg-surface-hover">
-                  <span className="flex items-center gap-2">
-                    {linkedProject ? (
-                      <>
-                        <DynamicIcon
-                          name={linkedProject.icon}
-                          className="h-4 w-4"
-                          style={{ color: `hsl(${linkedProject.color})` }}
-                        />
-                        {linkedProject.name}
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">Nenhum</span>
-                    )}
-                  </span>
-                  <ChevronDown className="h-4 w-4 opacity-60" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[18rem]">
-                <DropdownMenuLabel>Projetos</DropdownMenuLabel>
-                {activeProjects.map((p) => (
-                  <DropdownMenuItem
-                    key={p.id}
-                    active={p.id === projectId}
-                    onSelect={() => setProjectId(p.id)}
-                  >
-                    <span className="flex items-center gap-2">
-                      <DynamicIcon
-                        name={p.icon}
-                        className="h-4 w-4"
-                        style={{ color: `hsl(${p.color})` }}
-                      />
-                      {p.name}
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-                {activeProjects.length === 0 && (
-                  <div className="px-2.5 py-2 text-sm text-muted-foreground">
-                    Nenhum projeto ainda.
-                  </div>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  active={!projectId}
-                  onSelect={() => setProjectId(undefined)}
-                >
-                  Nenhum
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={submit}>
-            {editing ? 'Salvar' : 'Criar quadro'}
+          <Button variant="primary" onClick={() => void submit()}>
+            {editing ? 'Salvar' : 'Criar espaço'}
           </Button>
         </div>
       </DialogContent>

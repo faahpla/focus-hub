@@ -63,8 +63,7 @@ export class WindowManager {
         preload,
         sandbox: false,
         contextIsolation: true,
-        nodeIntegration: false,
-        autoplayPolicy: 'no-user-gesture-required'
+        nodeIntegration: false
       }
     })
 
@@ -162,9 +161,5 @@ export class WindowManager {
     for (const win of BrowserWindow.getAllWindows()) {
       win.webContents.send(channel, ...args)
     }
-  }
-
-  sendToMain(channel: string, ...args: unknown[]): void {
-    this.main?.webContents.send(channel, ...args)
   }
 }

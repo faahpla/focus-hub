@@ -1,5 +1,5 @@
 /**
- * Focus Planner — the scheduling spine of Focus HUB.
+ * Planner — the scheduling spine of the app.
  *
  * Design rules that the rest of the module depends on:
  *
@@ -44,7 +44,6 @@ export interface CalendarEvent {
   color: string
   icon?: string
   location?: string
-  projectId?: ID
   createdAt: string
   updatedAt: string
 }
@@ -92,10 +91,10 @@ export interface Habit {
 // ---------------------------------------------------------------------------
 
 /**
- * What the Planner counts. Deliberately separate from the Finance HUB's money
+ * What the Planner counts. Deliberately separate from Finance's money
  * goals: these are fed automatically by finished work, not by deposits.
  */
-export type GoalMetric = 'tasks' | 'cards' | 'hours' | 'habit' | 'manual'
+export type GoalMetric = 'tasks' | 'cards' | 'habit' | 'manual'
 
 export type GoalPeriod = 'week' | 'month' | 'quarter' | 'year' | 'none'
 
@@ -105,7 +104,7 @@ export interface PlannerGoal {
   icon: string
   color: string
   metric: GoalMetric
-  /** How many tasks / cards / hours. */
+  /** How many tasks / cards / days. */
   target: number
   /** Only used by `manual` — every other metric is derived from real work. */
   manualProgress: number
@@ -150,8 +149,6 @@ export interface PlannerSettings {
   showFinanceOnToday: boolean
   /** The day's capacity bar on the home screen. Off unless the day is planned in tasks. */
   showCapacityOnToday: boolean
-  /** The full focus timer on the home screen; the title bar already shows a running one. */
-  showTimerOnToday: boolean
   /**
    * Set once the home screen moved to deliveries first. The move hid the
    * finance summary for people who had it, so it happens one time only and
@@ -174,7 +171,6 @@ export const DEFAULT_PLANNER_SETTINGS: PlannerSettings = {
   showHabitsOnToday: true,
   showFinanceOnToday: true,
   showCapacityOnToday: false,
-  showTimerOnToday: false,
   capacityWarnings: true
 }
 
@@ -192,7 +188,6 @@ export const HABIT_FREQUENCY_LABEL: Record<HabitFrequency, string> = {
 export const GOAL_METRIC_LABEL: Record<GoalMetric, string> = {
   tasks: 'Tarefas concluídas',
   cards: 'Cards finalizados',
-  hours: 'Horas de foco',
   habit: 'Dias de um hábito',
   manual: 'Contagem manual'
 }
@@ -206,19 +201,52 @@ export const GOAL_PERIOD_LABEL: Record<GoalPeriod, string> = {
 }
 
 export const HABIT_ICONS = [
-  'Dumbbell', 'GlassWater', 'BookOpen', 'Moon', 'Brain', 'Footprints',
-  'Bike', 'Apple', 'Pill', 'Sun', 'PenTool', 'Languages', 'Music',
-  'Heart', 'Sparkles', 'Leaf'
+  'Dumbbell',
+  'GlassWater',
+  'BookOpen',
+  'Moon',
+  'Brain',
+  'Footprints',
+  'Bike',
+  'Apple',
+  'Pill',
+  'Sun',
+  'PenTool',
+  'Languages',
+  'Music',
+  'Heart',
+  'Sparkles',
+  'Leaf'
 ]
 
 export const EVENT_ICONS = [
-  'CalendarDays', 'Users', 'Video', 'Phone', 'Coffee', 'Plane', 'Car',
-  'Stethoscope', 'GraduationCap', 'PartyPopper', 'Briefcase', 'MapPin'
+  'CalendarDays',
+  'Users',
+  'Video',
+  'Phone',
+  'Coffee',
+  'Plane',
+  'Car',
+  'Stethoscope',
+  'GraduationCap',
+  'PartyPopper',
+  'Briefcase',
+  'MapPin'
 ]
 
 export const GOAL_ICONS_PLANNER = [
-  'Target', 'Trophy', 'Flag', 'Rocket', 'Clapperboard', 'Film', 'Mic',
-  'TrendingUp', 'Flame', 'Star', 'Award', 'Zap'
+  'Target',
+  'Trophy',
+  'Flag',
+  'Rocket',
+  'Clapperboard',
+  'Film',
+  'Mic',
+  'TrendingUp',
+  'Flame',
+  'Star',
+  'Award',
+  'Zap'
 ]
 
 /** Shared with the Finance palette so the whole app draws from one set. */
@@ -237,7 +265,7 @@ export const PLANNER_COLORS = [
 ]
 
 // ---------------------------------------------------------------------------
-// Entity addressing (mirrors the Finance HUB's generic IPC)
+// Entity addressing (mirrors Finance's generic IPC)
 // ---------------------------------------------------------------------------
 
 export type PlannerEntity = 'events' | 'habits' | 'plannerGoals'

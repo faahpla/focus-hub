@@ -9,7 +9,7 @@
  * become HTML when edited.
  */
 
-const RICH_START = /^\s*<(p|h[1-6]|ul|ol|blockquote|hr)[\s>/]/i
+const RICH_START = /^\s*<(p|h[1-6]|ul|ol|blockquote|hr|pre|table)[\s>/]/i
 
 export function isRichText(value: string): boolean {
   return RICH_START.test(value)
@@ -42,19 +42,43 @@ function blockLines(parent: Element, out: string[], indent = ''): void {
     if (tag === 'UL' || tag === 'OL') {
       const start = Number(el.getAttribute('start') ?? 1)
       Array.from(el.children).forEach((li, i) => {
-        const marker = tag === 'OL' ? `${start + i}. ` : '- '
+        const checked = li.getAttribute('data-checked')
+        const marker =
+          checked !== null
+            ? checked === 'true'
+              ? '[x] '
+              : '[ ] '
+            : tag === 'OL'
+              ? `${start + i}. `
+              : '- '
         const inner: string[] = []
-        blockLines(li, inner, indent + '  ')
+        // A checklist item is its checkbox and a box with the text; read the text.
+        blockLines(
+          checked !== null ? (li.querySelector(':scope > div') ?? li) : li,
+          inner,
+          indent + '  '
+        )
         // A list item holds a paragraph; nested lists come after it, indented.
         const [first = '', ...rest] = inner.length ? inner : [inlineText(li)]
         out.push(indent + marker + first.trimStart(), ...rest)
       })
     } else if (tag === 'BLOCKQUOTE') {
       blockLines(el, out, indent)
+    } else if (tag === 'TABLE') {
+      for (const row of Array.from(el.querySelectorAll('tr'))) {
+        const cells = Array.from(row.children).map((c) =>
+          Array.from(c.children).map(inlineText).join(' ').replace(/\n/g, ' ')
+        )
+        if (cells.some((c) => c.trim())) out.push(indent + cells.join(' | '))
+      }
     } else if (tag === 'HR') {
       out.push(indent + '---')
     } else {
-      out.push(...inlineText(el).split('\n').map((line) => indent + line))
+      out.push(
+        ...inlineText(el)
+          .split('\n')
+          .map((line) => indent + line)
+      )
     }
   }
 }

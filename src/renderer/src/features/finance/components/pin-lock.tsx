@@ -18,7 +18,7 @@ export async function hashPin(pin: string): Promise<string> {
 }
 
 /**
- * A local lock for the Finance HUB.
+ * A local lock for Finance.
  *
  * To be clear about what this is: it keeps someone glancing at the screen from
  * reading your finances. It is not encryption — the data file on disk stays
@@ -65,7 +65,7 @@ export function PinLock({ onUnlock }: { onUnlock: () => void }): JSX.Element {
       <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
         <Lock className="h-6 w-6 text-primary" />
       </div>
-      <h2 className="text-lg font-semibold tracking-tight">Finance HUB bloqueado</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Finanças bloqueadas</h2>
       <p className="mt-1 text-sm text-muted-foreground">Digite seu PIN para continuar.</p>
 
       <motion.div
@@ -145,7 +145,12 @@ export function PinSettings(): JSX.Element {
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
           className="no-drag h-9 w-28 rounded-lg border border-input bg-surface/60 px-3 text-center text-sm tabular tracking-[0.4em] outline-none"
         />
-        <Button size="sm" variant="primary" disabled={pin.length !== LENGTH} onClick={() => void apply()}>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={pin.length !== LENGTH}
+          onClick={() => void apply()}
+        >
           Definir
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setEntering(false)}>

@@ -5,46 +5,34 @@ import type {
   BoardCard,
   BrainNote,
   BrainTopic,
-  Idea,
-  Project,
-  Session,
   Settings,
-  Stats,
   Task
 } from '@shared/types'
-import type {
-  BudgetPlan,
-  FinanceEntity,
-  FinanceEntityMap,
-  FinanceSettings
-} from '@shared/finance'
+import type { BudgetPlan, FinanceEntity, FinanceEntityMap, FinanceSettings } from '@shared/finance'
 import { emptyFinanceData } from '@shared/finance'
 import type { PlannerEntity, PlannerEntityMap, PlannerSettings } from '@shared/planner'
 import { DEFAULT_PLANNER_SETTINGS } from '@shared/planner'
-import { emptyFlow } from '@shared/flow'
 
 interface AppState extends AppData {
   loaded: boolean
   init: () => Promise<void>
   hydrate: (data: AppData) => void
 
-  saveProject: (project: Project) => Promise<void>
-  deleteProject: (id: string) => Promise<void>
   saveTask: (task: Task) => Promise<void>
   saveTasks: (tasks: Task[]) => Promise<void>
   deleteTask: (id: string) => Promise<void>
-  saveIdea: (idea: Idea) => Promise<void>
-  deleteIdea: (id: string) => Promise<void>
   saveBrainNotes: (notes: BrainNote[]) => Promise<void>
-  deleteBrainNote: (id: string) => Promise<void>
+  trashBrainNote: (id: string) => Promise<void>
+  restoreBrainNote: (id: string) => Promise<void>
+  purgeBrainTrash: (id?: string) => Promise<void>
+  /** Resolves to whether the card was created; only then is the note gone. */
+  noteToCard: (noteId: string, card: BoardCard) => Promise<boolean>
   saveBrainTopics: (topics: BrainTopic[]) => Promise<void>
   saveBoard: (board: Board) => Promise<void>
   deleteBoard: (id: string) => Promise<void>
   saveCard: (card: BoardCard) => Promise<void>
   saveCards: (cards: BoardCard[]) => Promise<void>
   deleteCard: (id: string) => Promise<void>
-  recordSession: (session: Session) => Promise<void>
-  saveStats: (stats: Stats) => Promise<void>
   saveSettings: (patch: Partial<Settings>) => Promise<void>
 
   saveFinance: <K extends FinanceEntity>(
@@ -70,37 +58,16 @@ const EMPTY: AppData = {
   ideas: [],
   boards: [],
   cards: [],
-  sessions: [],
-  stats: {
-    xp: 0,
-    level: 1,
-    streakDays: 0,
-    longestStreakDays: 0,
-    totalFocusedSeconds: 0,
-    totalSessions: 0,
-    longestSessionSeconds: 0,
-    days: [],
-    achievements: []
-  },
   settings: {
     theme: 'dark',
     accentColor: '250 82% 68%',
     fontSans: 'Inter',
-    timerFormat: 'mm:ss',
-    defaultDurationMinutes: 45,
-    defaultSound: 'none',
-    masterVolume: 0.6,
     minimizeToTray: true,
-    launchOnStartup: false,
     quickCaptureShortcut: 'CommandOrControl+Shift+Space',
-    notificationsEnabled: true,
-    musicSources: [],
     cardTagPresets: [],
     cardStepPresets: [],
     cardTagHidden: [],
-    cardStepHidden: [],
-    flow: emptyFlow(),
-    alwaysElevate: false
+    cardStepHidden: []
   },
   finance: emptyFinanceData(),
   events: [],
@@ -108,7 +75,8 @@ const EMPTY: AppData = {
   plannerGoals: [],
   planner: { ...DEFAULT_PLANNER_SETTINGS },
   brainNotes: [],
-  brainTopics: []
+  brainTopics: [],
+  brainTrash: []
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -123,23 +91,37 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   hydrate: (data) => set({ ...data }),
 
-  saveProject: async (project) => set({ ...(await window.focusHub.saveProject(project)) }),
-  deleteProject: async (id) => set({ ...(await window.focusHub.deleteProject(id)) }),
   saveTask: async (task) => set({ ...(await window.focusHub.saveTask(task)) }),
   saveTasks: async (tasks) => set({ ...(await window.focusHub.saveTasks(tasks)) }),
   deleteTask: async (id) => set({ ...(await window.focusHub.deleteTask(id)) }),
-  saveIdea: async (idea) => set({ ...(await window.focusHub.saveIdea(idea)) }),
-  deleteIdea: async (id) => set({ ...(await window.focusHub.deleteIdea(id)) }),
-  saveBrainNotes: async (notes) => set({ ...(await window.focusHub.saveBrainNotes(notes)) }),
-  deleteBrainNote: async (id) => set({ ...(await window.focusHub.deleteBrainNote(id)) }),
+  saveBrainNotes: async (notes) => {
+    /*
+      On screen at once, before the disk answers. Edits build on the copy in
+      this store, so two made back to back — a title and the text under it —
+      would otherwise both start from the old note, and the second would undo
+      the first.
+    */
+    set((s) => {
+      const byId = new Map(s.brainNotes.map((n) => [n.id, n]))
+      for (const note of notes) byId.set(note.id, note)
+      return { brainNotes: [...byId.values()] }
+    })
+    set({ ...(await window.focusHub.saveBrainNotes(notes)) })
+  },
+  trashBrainNote: async (id) => set({ ...(await window.focusHub.trashBrainNote(id)) }),
+  restoreBrainNote: async (id) => set({ ...(await window.focusHub.restoreBrainNote(id)) }),
+  purgeBrainTrash: async (id) => set({ ...(await window.focusHub.purgeBrainTrash(id)) }),
+  noteToCard: async (noteId, card) => {
+    const res = await window.focusHub.noteToCard(noteId, card)
+    set({ ...res.data })
+    return res.ok
+  },
   saveBrainTopics: async (topics) => set({ ...(await window.focusHub.saveBrainTopics(topics)) }),
   saveBoard: async (board) => set({ ...(await window.focusHub.saveBoard(board)) }),
   deleteBoard: async (id) => set({ ...(await window.focusHub.deleteBoard(id)) }),
   saveCard: async (card) => set({ ...(await window.focusHub.saveCard(card)) }),
   saveCards: async (cards) => set({ ...(await window.focusHub.saveCards(cards)) }),
   deleteCard: async (id) => set({ ...(await window.focusHub.deleteCard(id)) }),
-  recordSession: async (session) => set({ ...(await window.focusHub.recordSession(session)) }),
-  saveStats: async (stats) => set({ ...(await window.focusHub.saveStats(stats)) }),
   saveSettings: async (patch) => {
     const next = { ...get().settings, ...patch }
     set({ ...(await window.focusHub.saveSettings(next)) })
@@ -149,8 +131,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ ...(await window.focusHub.saveFinance(entity, items)) }),
   deleteFinance: async (entity, id) =>
     set({ ...(await window.focusHub.deleteFinance(entity, id)) }),
-  deleteTransactions: async (ids) =>
-    set({ ...(await window.focusHub.deleteTransactions(ids)) }),
+  deleteTransactions: async (ids) => set({ ...(await window.focusHub.deleteTransactions(ids)) }),
   saveBudget: async (plan) => set({ ...(await window.focusHub.saveBudget(plan)) }),
   saveFinanceSettings: async (patch) => {
     const next = { ...get().finance.settings, ...patch }

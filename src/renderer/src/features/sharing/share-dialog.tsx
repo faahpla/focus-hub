@@ -41,7 +41,13 @@ import { PersonAvatar } from './person-badge'
  * putting the board in the cloud, inviting people with a code, changing what
  * they may do, and taking it all back.
  */
-export function ShareDialog({ board, onClose }: { board: Board; onClose: () => void }): JSX.Element {
+export function ShareDialog({
+  board,
+  onClose
+}: {
+  board: Board
+  onClose: () => void
+}): JSX.Element {
   const status = useSyncStore((s) => s.status)
   const member = board.shared?.role === 'member'
 
@@ -55,14 +61,14 @@ export function ShareDialog({ board, onClose }: { board: Board; onClose: () => v
           <DialogDescription>
             {member
               ? 'O que um muda, o outro vê em segundos.'
-              : 'Só este quadro vai para a nuvem. Finanças, sessões e os outros quadros ficam só no seu PC.'}
+              : 'Só este quadro vai para a nuvem. Finanças, notas, páginas e os outros quadros ficam só no seu PC.'}
           </DialogDescription>
         </DialogHeader>
 
         {status.state === 'unconfigured' ? (
           <p className="text-sm text-muted-foreground">
-            Esta cópia do Focus HUB foi gerada sem a conexão com o servidor, então o
-            compartilhamento não está disponível nela.
+            Esta cópia do Shikai foi gerada sem a conexão com o servidor, então o compartilhamento
+            não está disponível nela.
           </p>
         ) : status.state === 'signed-out' ? (
           <div className="space-y-3">
@@ -310,8 +316,8 @@ function InviteSection({
             <CopyCode value={code} />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Mande esse código para a pessoa (pelo WhatsApp, por exemplo). Ela instala o Focus HUB,
-            cria a conta dela e usa <b>Quadros › Entrar com código</b>. Vale uma vez só, por 7 dias.
+            Mande esse código para a pessoa (pelo WhatsApp, por exemplo). Ela instala o Shikai, cria
+            a conta dela e usa <b>Espaços › + › Entrar com código</b>. Vale uma vez só, por 7 dias.
           </p>
           <Button variant="ghost" size="sm" onClick={() => setCode(null)}>
             Gerar outro código
@@ -374,7 +380,11 @@ function MemberRow({
     const res = await window.focusHub.updateMember(boardId, member.userId, role, can)
     setBusy(false)
     if (!res.ok) {
-      pushToast({ title: 'Não deu para mudar o acesso', lines: [res.error ?? ''], variant: 'warning' })
+      pushToast({
+        title: 'Não deu para mudar o acesso',
+        lines: [res.error ?? ''],
+        variant: 'warning'
+      })
       return
     }
     setEditing(false)
@@ -386,7 +396,9 @@ function MemberRow({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm">{member.email}</p>
-          <p className="text-[11px] text-muted-foreground">{describeAccess(member.role, member.can)}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {describeAccess(member.role, member.can)}
+          </p>
         </div>
         {!editing && (
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -434,7 +446,13 @@ function MemberRow({
   )
 }
 
-function InviteRow({ invite, onChanged }: { invite: BoardInvite; onChanged: () => void }): JSX.Element {
+function InviteRow({
+  invite,
+  onChanged
+}: {
+  invite: BoardInvite
+  onChanged: () => void
+}): JSX.Element {
   const expired = new Date(invite.expiresAt).getTime() < Date.now()
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-surface/40 px-3 py-2">

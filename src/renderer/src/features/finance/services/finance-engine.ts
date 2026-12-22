@@ -327,7 +327,8 @@ export function cardUsage(card: FinanceCard, transactions: Transaction[]): CardU
     available: Math.max(0, card.limit - used),
     ratio: card.limit > 0 ? used / card.limit : 0,
     openInvoice: invoices.find((i) => i.month === openMonth),
-    nextInvoice: invoices.find((i) => !i.paid && i.month < openMonth) ??
+    nextInvoice:
+      invoices.find((i) => !i.paid && i.month < openMonth) ??
       invoices.filter((i) => !i.paid).sort((a, b) => a.month.localeCompare(b.month))[0],
     invoices
   }
@@ -365,7 +366,7 @@ export function installmentGroups(transactions: Transaction[]): InstallmentGroup
 
   return Array.from(groups.entries())
     .map(([groupId, list]) => {
-      const sorted = list.sort((a, b) => (a.installment!.number - b.installment!.number))
+      const sorted = list.sort((a, b) => a.installment!.number - b.installment!.number)
       const paid = sorted.filter((t) => t.paid)
       const first = sorted[0]
       return {
@@ -445,8 +446,7 @@ export function filterTransactions(
     if (filters.onlyFavorites && !tx.favorite) return false
 
     if (!query) return true
-    const categoryName =
-      categories.find((c) => c.id === tx.categoryId)?.name.toLowerCase() ?? ''
+    const categoryName = categories.find((c) => c.id === tx.categoryId)?.name.toLowerCase() ?? ''
     const haystack = [
       tx.description.toLowerCase(),
       tx.notes?.toLowerCase() ?? '',
@@ -463,7 +463,9 @@ export function sortTransactions(transactions: Transaction[], sort: SortKey): Tr
   const copy = [...transactions]
   switch (sort) {
     case 'date-asc':
-      return copy.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''))
+      return copy.sort(
+        (a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
+      )
     case 'amount-desc':
       return copy.sort((a, b) => b.amount - a.amount)
     case 'amount-asc':
@@ -509,13 +511,6 @@ export function allTags(transactions: Transaction[]): string[] {
   const set = new Set<string>()
   for (const tx of transactions) for (const tag of tx.tags) set.add(tag)
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
-}
-
-/** Money already spent against a Focus HUB project. */
-export function projectSpend(transactions: Transaction[], projectId: string): number {
-  return transactions
-    .filter((t) => t.projectId === projectId && t.type === 'expense' && t.paid)
-    .reduce((sum, t) => sum + t.amount, 0)
 }
 
 export { currentMonth }

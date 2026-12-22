@@ -5,6 +5,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <input
       ref={ref}
+      data-autofocus={props.autoFocus || undefined}
       className={cn(
         'flex h-10 w-full rounded-xl border border-input bg-surface/60 px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50 no-drag',
         className
@@ -21,6 +22,7 @@ export const Textarea = forwardRef<
 >(({ className, ...props }, ref) => (
   <textarea
     ref={ref}
+    data-autofocus={props.autoFocus || undefined}
     className={cn(
       'flex min-h-[80px] w-full rounded-xl border border-input bg-surface/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50 no-drag resize-none scrollbar-thin',
       className

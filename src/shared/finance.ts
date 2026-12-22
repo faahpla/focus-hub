@@ -1,5 +1,5 @@
 /**
- * Finance HUB — domain contract shared between the Electron main process and
+ * Finance — domain contract shared between the Electron main process and
  * the React renderer.
  *
  * MONEY IS ALWAYS AN INTEGER NUMBER OF CENTS. Never store reais as a float —
@@ -78,14 +78,7 @@ export interface FinanceCategory {
 
 export type TransactionType = 'income' | 'expense' | 'transfer'
 
-export type PaymentMethod =
-  | 'pix'
-  | 'debit'
-  | 'credit'
-  | 'cash'
-  | 'boleto'
-  | 'transfer'
-  | 'other'
+export type PaymentMethod = 'pix' | 'debit' | 'credit' | 'cash' | 'boleto' | 'transfer' | 'other'
 
 /** Position of a transaction inside a "12x" purchase. */
 export interface InstallmentInfo {
@@ -118,8 +111,8 @@ export interface Transaction {
   installment?: InstallmentInfo
   /** Set when generated from a RecurringRule. */
   recurringId?: ID
-  /** Optional link to a Focus HUB project, for per-project budgets. */
-  projectId?: ID
+  /** Optional link to a space (a channel), to tell what each one costs or earns. */
+  boardId?: ID
   /** Optional link to a goal — a deposit towards it. */
   goalId?: ID
   tags: string[]
@@ -190,8 +183,8 @@ export interface FinanceGoal {
   image?: string
   /** Where the money for this goal lives. */
   accountId?: ID
-  /** Optional link to a Focus HUB project. */
-  projectId?: ID
+  /** Optional link to a space. */
+  boardId?: ID
   notes?: string
   archived: boolean
   order: number
@@ -237,7 +230,7 @@ export interface FinanceSettings {
   cardAlertThreshold: number
   /** Warn this many days before a bill is due. */
   dueSoonDays: number
-  /** Show the finance summary card on the Focus HUB home screen. */
+  /** Show the finance summary card on the home screen. */
   showOnHome: boolean
 }
 
@@ -261,12 +254,7 @@ export interface FinanceData {
  * adding one line here — handlers, preload bridge and store stay untouched.
  */
 export type FinanceEntity =
-  | 'accounts'
-  | 'cards'
-  | 'categories'
-  | 'transactions'
-  | 'recurring'
-  | 'goals'
+  'accounts' | 'cards' | 'categories' | 'transactions' | 'recurring' | 'goals'
 
 export interface FinanceEntityMap {
   accounts: FinanceAccount
@@ -330,36 +318,159 @@ export const DEFAULT_FINANCE_SETTINGS: FinanceSettings = {
  * written on one machine still resolve after an export/import round-trip.
  */
 export const SEED_CATEGORIES: Omit<FinanceCategory, 'archived'>[] = [
-  { id: 'cat-food', name: 'Alimentação', icon: 'UtensilsCrossed', color: '25 90% 60%', scope: 'expense', order: 0 },
-  { id: 'cat-home', name: 'Moradia', icon: 'Home', color: '210 80% 62%', scope: 'expense', order: 1 },
-  { id: 'cat-transport', name: 'Transporte', icon: 'Car', color: '45 90% 58%', scope: 'expense', order: 2 },
-  { id: 'cat-fun', name: 'Lazer', icon: 'PartyPopper', color: '300 70% 65%', scope: 'expense', order: 3 },
-  { id: 'cat-health', name: 'Saúde', icon: 'HeartPulse', color: '350 80% 62%', scope: 'expense', order: 4 },
-  { id: 'cat-education', name: 'Educação', icon: 'GraduationCap', color: '190 85% 55%', scope: 'expense', order: 5 },
-  { id: 'cat-subscriptions', name: 'Assinaturas', icon: 'Repeat', color: '265 80% 68%', scope: 'expense', order: 6 },
-  { id: 'cat-investments', name: 'Investimentos', icon: 'TrendingUp', color: '152 62% 47%', scope: 'both', order: 7 },
-  { id: 'cat-salary', name: 'Salário', icon: 'Wallet', color: '152 62% 47%', scope: 'income', order: 8 },
-  { id: 'cat-freelance', name: 'Freelance', icon: 'Briefcase', color: '170 70% 50%', scope: 'income', order: 9 },
-  { id: 'cat-content', name: 'Criação de conteúdo', icon: 'Clapperboard', color: '270 80% 66%', scope: 'income', order: 10 },
+  {
+    id: 'cat-food',
+    name: 'Alimentação',
+    icon: 'UtensilsCrossed',
+    color: '25 90% 60%',
+    scope: 'expense',
+    order: 0
+  },
+  {
+    id: 'cat-home',
+    name: 'Moradia',
+    icon: 'Home',
+    color: '210 80% 62%',
+    scope: 'expense',
+    order: 1
+  },
+  {
+    id: 'cat-transport',
+    name: 'Transporte',
+    icon: 'Car',
+    color: '45 90% 58%',
+    scope: 'expense',
+    order: 2
+  },
+  {
+    id: 'cat-fun',
+    name: 'Lazer',
+    icon: 'PartyPopper',
+    color: '300 70% 65%',
+    scope: 'expense',
+    order: 3
+  },
+  {
+    id: 'cat-health',
+    name: 'Saúde',
+    icon: 'HeartPulse',
+    color: '350 80% 62%',
+    scope: 'expense',
+    order: 4
+  },
+  {
+    id: 'cat-education',
+    name: 'Educação',
+    icon: 'GraduationCap',
+    color: '190 85% 55%',
+    scope: 'expense',
+    order: 5
+  },
+  {
+    id: 'cat-subscriptions',
+    name: 'Assinaturas',
+    icon: 'Repeat',
+    color: '265 80% 68%',
+    scope: 'expense',
+    order: 6
+  },
+  {
+    id: 'cat-investments',
+    name: 'Investimentos',
+    icon: 'TrendingUp',
+    color: '152 62% 47%',
+    scope: 'both',
+    order: 7
+  },
+  {
+    id: 'cat-salary',
+    name: 'Salário',
+    icon: 'Wallet',
+    color: '152 62% 47%',
+    scope: 'income',
+    order: 8
+  },
+  {
+    id: 'cat-freelance',
+    name: 'Freelance',
+    icon: 'Briefcase',
+    color: '170 70% 50%',
+    scope: 'income',
+    order: 9
+  },
+  {
+    id: 'cat-content',
+    name: 'Criação de conteúdo',
+    icon: 'Clapperboard',
+    color: '270 80% 66%',
+    scope: 'income',
+    order: 10
+  },
   { id: 'cat-other', name: 'Outros', icon: 'Shapes', color: '240 8% 60%', scope: 'both', order: 11 }
 ]
 
 export const CATEGORY_ICONS = [
-  'UtensilsCrossed', 'ShoppingCart', 'Home', 'Car', 'Bus', 'Fuel', 'PartyPopper',
-  'Gamepad2', 'Clapperboard', 'Music', 'HeartPulse', 'Pill', 'Dumbbell',
-  'GraduationCap', 'BookOpen', 'Repeat', 'Wifi', 'Zap', 'Droplets', 'Phone',
-  'TrendingUp', 'PiggyBank', 'Wallet', 'Briefcase', 'Gift', 'Plane', 'Shirt',
-  'Baby', 'PawPrint', 'Wrench', 'Shapes'
+  'UtensilsCrossed',
+  'ShoppingCart',
+  'Home',
+  'Car',
+  'Bus',
+  'Fuel',
+  'PartyPopper',
+  'Gamepad2',
+  'Clapperboard',
+  'Music',
+  'HeartPulse',
+  'Pill',
+  'Dumbbell',
+  'GraduationCap',
+  'BookOpen',
+  'Repeat',
+  'Wifi',
+  'Zap',
+  'Droplets',
+  'Phone',
+  'TrendingUp',
+  'PiggyBank',
+  'Wallet',
+  'Briefcase',
+  'Gift',
+  'Plane',
+  'Shirt',
+  'Baby',
+  'PawPrint',
+  'Wrench',
+  'Shapes'
 ]
 
 export const ACCOUNT_ICONS = [
-  'Wallet', 'Landmark', 'PiggyBank', 'CreditCard', 'Banknote', 'Coins',
-  'TrendingUp', 'Briefcase', 'Smartphone', 'Building2'
+  'Wallet',
+  'Landmark',
+  'PiggyBank',
+  'CreditCard',
+  'Banknote',
+  'Coins',
+  'TrendingUp',
+  'Briefcase',
+  'Smartphone',
+  'Building2'
 ]
 
 export const GOAL_ICONS = [
-  'Target', 'Laptop', 'Plane', 'Car', 'Home', 'Shield', 'Camera', 'Smartphone',
-  'GraduationCap', 'Gift', 'Heart', 'Rocket', 'Gem', 'Bike'
+  'Target',
+  'Laptop',
+  'Plane',
+  'Car',
+  'Home',
+  'Shield',
+  'Camera',
+  'Smartphone',
+  'GraduationCap',
+  'Gift',
+  'Heart',
+  'Rocket',
+  'Gem',
+  'Bike'
 ]
 
 /** Palette shared by accounts, cards, categories and goals. */

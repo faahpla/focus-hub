@@ -9,7 +9,7 @@ import { uid } from '@/lib/utils'
 import type { FinanceGoal } from '@shared/finance'
 import { FINANCE_COLORS, GOAL_ICONS } from '@shared/finance'
 import { ColorPicker, Field, IconPicker, MoneyInput } from './form'
-import { AccountSelect, ProjectSelect } from './pickers'
+import { AccountSelect, SpaceSelect } from './pickers'
 import { useFinance } from '../hooks/use-finance'
 
 export function GoalDialog({
@@ -94,10 +94,13 @@ export function GoalDialog({
               />
             </Field>
             <Field label="Onde o dinheiro fica">
-              <AccountSelect value={draft.accountId} onChange={(accountId) => patch({ accountId })} />
+              <AccountSelect
+                value={draft.accountId}
+                onChange={(accountId) => patch({ accountId })}
+              />
             </Field>
-            <Field label="Projeto ligado" className="sm:col-span-2">
-              <ProjectSelect value={draft.projectId} onChange={(projectId) => patch({ projectId })} />
+            <Field label="Espaço ligado" className="sm:col-span-2">
+              <SpaceSelect value={draft.boardId} onChange={(boardId) => patch({ boardId })} />
             </Field>
           </div>
 

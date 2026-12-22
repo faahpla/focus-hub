@@ -15,13 +15,3 @@ export function orderBoards<T extends Board>(boards: T[], order: string[] | unde
     return a.order - b.order
   })
 }
-
-/** The ids after moving one board up (-1) or down (+1) in the shown list. */
-export function moveBoard(shown: Board[], id: string, step: -1 | 1): string[] {
-  const ids = shown.map((b) => b.id)
-  const from = ids.indexOf(id)
-  const to = from + step
-  if (from < 0 || to < 0 || to >= ids.length) return ids
-  ;[ids[from], ids[to]] = [ids[to], ids[from]]
-  return ids
-}

@@ -10,12 +10,7 @@ import type {
   BrainNote,
   BrainTopic,
   CardAttachment,
-  FlowConfig,
-  Idea,
-  Project,
-  Session,
   Settings,
-  Stats,
   Task
 } from '../../shared/types'
 import type {
@@ -37,7 +32,6 @@ import {
 } from '../services/attachment-files'
 import type { BackupService } from '../services/backup-service'
 import { parseBackupDocument } from '../services/backup-service'
-import type { FlowService } from '../services/flow-service'
 import type { WindowManager } from '../windows/window-manager'
 
 /** Human-readable names for the "backup taken before…" reason line. */
@@ -63,13 +57,12 @@ function escapeCsv(value: string): string {
 
 interface Deps {
   repo: Repository
-  flow: FlowService
   windows: WindowManager
   backups: BackupService
   sync: SyncService
 }
 
-export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void {
+export function registerIpc({ repo, windows, backups, sync }: Deps): void {
   const changed = (data: AppData): AppData => {
     windows.broadcast(IPC.EVT_DATA_CHANGED, data)
     return data
@@ -83,25 +76,21 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
 
   // ---- Data ----
   ipcMain.handle(IPC.DATA_GET_ALL, () => repo.getAll())
-  ipcMain.handle(IPC.PROJECTS_SAVE, (_e, p: Project) => changed(repo.saveProject(p)))
-  ipcMain.handle(IPC.PROJECTS_DELETE, (_e, id: string) =>
-    guard('antes de excluir projeto', () => changed(repo.deleteProject(id)))
-  )
   ipcMain.handle(IPC.TASKS_SAVE, (_e, t: Task) => changed(repo.saveTask(t)))
   ipcMain.handle(IPC.TASKS_SAVE_MANY, (_e, tasks: Task[]) => changed(repo.saveTasks(tasks)))
   ipcMain.handle(IPC.TASKS_DELETE, (_e, id: string) =>
     guard('antes de excluir tarefa', () => changed(repo.deleteTask(id)))
   )
-  ipcMain.handle(IPC.IDEAS_SAVE, (_e, i: Idea) => changed(repo.saveIdea(i)))
   ipcMain.handle(IPC.BRAIN_SAVE_NOTES, (_e, notes: BrainNote[]) =>
     changed(repo.saveBrainNotes(notes))
   )
-  ipcMain.handle(IPC.BRAIN_DELETE_NOTE, (_e, id: string) => changed(repo.deleteBrainNote(id)))
+  ipcMain.handle(IPC.BRAIN_TRASH_NOTE, (_e, id: string) => changed(repo.trashBrainNote(id)))
+  ipcMain.handle(IPC.BRAIN_RESTORE_NOTE, (_e, id: string) => changed(repo.restoreBrainNote(id)))
+  ipcMain.handle(IPC.BRAIN_PURGE_TRASH, (_e, id?: string) =>
+    guard('antes de esvaziar a lixeira', () => changed(repo.purgeBrainTrash(id)))
+  )
   ipcMain.handle(IPC.BRAIN_SAVE_TOPICS, (_e, topics: BrainTopic[]) =>
     changed(repo.saveBrainTopics(topics))
-  )
-  ipcMain.handle(IPC.IDEAS_DELETE, (_e, id: string) =>
-    guard('antes de excluir ideia', () => changed(repo.deleteIdea(id)))
   )
   /*
     Boards and cards also feed the sync. Every write here reads the record as
@@ -159,6 +148,13 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
     })
   )
   ipcMain.handle(IPC.CARDS_SAVE, (_e, c: BoardCard) => saveCards([c]))
+  ipcMain.handle(IPC.BRAIN_TO_CARD, (_e, noteId: string, card: BoardCard) => {
+    // saveCards hands the document back unchanged when a board refuses the
+    // write, so the card being there is what allows the note to go.
+    const data = saveCards([card])
+    if (!data.cards.some((c) => c.id === card.id)) return { ok: false, data }
+    return { ok: true, data: changed(repo.trashBrainNote(noteId, card.id)) }
+  })
   ipcMain.handle(IPC.CARDS_SAVE_MANY, (_e, cards: BoardCard[]) => saveCards(cards))
   ipcMain.handle(IPC.CARDS_DELETE, (_e, id: string) => {
     const current = repo.getAll()
@@ -290,7 +286,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
   })
 
   /*
-    Downloads land in Downloads/Focus HUB/<card title>/ and that folder opens,
+    Downloads land in Downloads/Shikai/<card title>/ and that folder opens,
     so the files are one drag away from the video editor. A file kept only as
     a path on this PC just opens where it is.
   */
@@ -312,7 +308,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
       )
     const board = repo.getAll().boards.find((b) => b.id === card.boardId)
     const notHere = board?.shared
-      ? 'Esse arquivo ainda não subiu para a nuvem: está só no PC de quem anexou. Quando o Focus HUB abrir lá, ele sobe sozinho.'
+      ? 'Esse arquivo ainda não subiu para a nuvem: está só no PC de quem anexou. Quando o Shikai abrir lá, ele sobe sozinho.'
       : 'Não deu para abrir: o arquivo pode ter sido movido ou apagado.'
 
     if (attachmentId && wanted[0].localPath && !wanted[0].storagePath) {
@@ -321,7 +317,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
       return err ? { ok: false, error: notHere } : { ok: true }
     }
 
-    const folder = join(app.getPath('downloads'), 'Focus HUB', folderNameOf(card.title))
+    const folder = join(app.getPath('downloads'), 'Shikai', folderNameOf(card.title))
     await fs.mkdir(folder, { recursive: true })
     const missing: string[] = []
     for (const a of wanted) {
@@ -370,7 +366,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
     ]
     if (sources.length === 0) return { ok: false, error: 'Nenhuma parte tem arquivos anexados.' }
 
-    const folder = join(app.getPath('downloads'), 'Focus HUB', folderNameOf(comp.title))
+    const folder = join(app.getPath('downloads'), 'Shikai', folderNameOf(comp.title))
     await fs.mkdir(folder, { recursive: true })
     let saved = 0
     let missing = 0
@@ -411,11 +407,11 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
   // ---- Text export ----
   /*
     A card's texts as .txt files, next to the files downloaded from it —
-    Downloads/Focus HUB/<card>/ — so the script, the caption and the audio
+    Downloads/Shikai/<card>/ — so the script, the caption and the audio
     are one folder away from the video editor. Never overwrites: an earlier
     export may have been edited by hand since.
   */
-  const exportsRoot = (): string => join(app.getPath('downloads'), 'Focus HUB')
+  const exportsRoot = (): string => join(app.getPath('downloads'), 'Shikai')
 
   ipcMain.handle(IPC.TEXT_EXPORT, async (_e, folder: string, name: string, text: string) => {
     if (typeof text !== 'string' || typeof name !== 'string') return { ok: false }
@@ -505,15 +501,13 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
     if (target.storagePath) void sync.removeStoredFiles([target.storagePath])
     return { ok: true }
   })
-  ipcMain.handle(IPC.SESSIONS_RECORD, (_e, s: Session) => changed(repo.recordSession(s)))
-  ipcMain.handle(IPC.STATS_SAVE, (_e, s: Stats) => changed(repo.saveStats(s)))
   ipcMain.handle(IPC.SETTINGS_SAVE, (_e, s: Settings) => changed(repo.saveSettings(s)))
 
   // ---- Backup ----
   ipcMain.handle(IPC.BACKUP_EXPORT, async () => {
     const res = await dialog.showSaveDialog({
-      title: 'Exportar dados do Focus HUB',
-      defaultPath: `focus-hub-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      title: 'Exportar dados do Shikai',
+      defaultPath: `shikai-backup-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }]
     })
     if (res.canceled || !res.filePath) return { ok: false }
@@ -523,7 +517,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
 
   ipcMain.handle(IPC.BACKUP_IMPORT, async () => {
     const res = await dialog.showOpenDialog({
-      title: 'Importar dados do Focus HUB',
+      title: 'Importar dados do Shikai',
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }]
     })
@@ -545,7 +539,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
         error:
           parsed.reason === 'invalid-json'
             ? 'O arquivo não é um JSON válido.'
-            : 'O arquivo é um JSON, mas não tem dados do Focus HUB dentro.'
+            : 'O arquivo é um JSON, mas não tem dados do Shikai dentro.'
       }
     }
 
@@ -568,7 +562,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
   })
   ipcMain.on(IPC.BACKUPS_OPEN_DIR, () => void shell.openPath(backups.folder))
 
-  // ---- Finance HUB ----
+  // ---- Finance ----
   ipcMain.handle(
     IPC.FINANCE_SAVE,
     <K extends FinanceEntity>(_e: unknown, entity: K, items: FinanceEntityMap[K][]) =>
@@ -587,7 +581,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
     changed(repo.saveFinanceSettings(s))
   )
 
-  // ---- Focus Planner ----
+  // ---- Planner ----
   ipcMain.handle(
     IPC.PLANNER_SAVE,
     <K extends PlannerEntity>(_e: unknown, entity: K, items: PlannerEntityMap[K][]) =>
@@ -615,10 +609,7 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
     return { ok: true, path: res.filePath }
   })
 
-  // ---- Flow ----
-  ipcMain.handle(IPC.FLOW_APPLY, (_e, config: FlowConfig) => flow.apply(config))
-  ipcMain.handle(IPC.FLOW_RELEASE, () => flow.release())
-  ipcMain.handle(IPC.FLOW_IS_ELEVATED, () => flow.isElevated())
+  // ---- Files on this PC ----
   ipcMain.handle(IPC.PICK_PATH, async (_e, kind: 'file' | 'folder') => {
     const res = await dialog.showOpenDialog({
       properties: [kind === 'folder' ? 'openDirectory' : 'openFile']
@@ -655,23 +646,12 @@ export function registerIpc({ repo, flow, windows, backups, sync }: Deps): void 
   })
   ipcMain.on(IPC.WIN_CLOSE, (e) => fromEvent(e)?.close())
 
-  ipcMain.on(IPC.WIN_ULTRA, (e, enabled: boolean) => {
-    const win = fromEvent(e)
-    if (!win) return
-    /*
-      Fullscreen only — deliberately not alwaysOnTop.
-
-      Fullscreen already gives Ultra Focus what it's for: nothing else on
-      screen. Always-on-top added nothing on top of that except a fight with
-      the OS, sitting above the Snipping Tool overlay so you couldn't screenshot
-      the app while a session was running.
-    */
-    win.setFullScreen(enabled)
-    if (!enabled) win.setAlwaysOnTop(false)
-  })
+  // For the script reader. Never always-on-top: that sat above the Snipping
+  // Tool's overlay and made the app impossible to screenshot.
+  ipcMain.on(IPC.WIN_FULLSCREEN, (e, enabled: boolean) => fromEvent(e)?.setFullScreen(enabled))
 
   // ---- Quick capture ----
-  // Captured ideas land in the Brain's inbox, to be sorted later.
+  // Captured ideas land in the notes' inbox, to be sorted later.
   ipcMain.handle(IPC.QUICK_CAPTURE_SAVE, (_e, content: string) => {
     if (typeof content !== 'string' || !content.trim()) return
     changed(repo.saveBrainNotes([noteFromText(content, new Date().toISOString())]))

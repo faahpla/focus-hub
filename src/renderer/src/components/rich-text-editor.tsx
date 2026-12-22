@@ -3,20 +3,28 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import {
+  BetweenHorizontalStart,
+  BetweenVerticalStart,
   Bold,
+  Columns2,
   Heading1,
   Heading2,
   Highlighter,
   Italic,
   List,
+  ListChecks,
   ListOrdered,
   Pilcrow,
   Quote,
   RemoveFormatting,
+  Rows2,
   Strikethrough,
+  Trash2,
   Underline
 } from 'lucide-react'
 import { toEditorHtml } from '@/lib/rich-text'
@@ -26,13 +34,18 @@ import {
   wikiLinksExtension,
   type WikiLinkSource
 } from './wiki-links'
+import { SlashMenu } from './slash-menu'
 import { cn } from '@/lib/utils'
 
 /**
  * A text box that takes formatting: select text and a small menu offers bold,
  * italic, underline, strike, highlight, titles, lists and quote. The usual
  * shortcuts work too (Ctrl+B, Ctrl+I, Ctrl+U), and so does Markdown typed at
- * the start of a line — "# " for a title, "- " for a list.
+ * the start of a line — "# " for a title, "- " for a list, "[] " for a
+ * checklist. In notes, "/" offers every kind of block.
+ *
+ * Every box understands every block, menu or not: a note's text becomes a
+ * card's script, and a table the card could not hold would be lost there.
  *
  * Every line is a paragraph with no gap, so it reads like the plain box it
  * replaced and old texts look the same until they get formatted.
@@ -64,7 +77,7 @@ export function RichTextEditor({
   /** The scrolling box, for callers that scroll it themselves (the reader). */
   boxRef?: (el: HTMLDivElement | null) => void
   /**
-   * Turn on `[[Título]]` links between notes (the Brain). Read when the
+   * Turn on `[[Título]]` links between notes. Read when the
    * editor is created: an editor either has links or it doesn't.
    */
   links?: WikiLinkSource
@@ -84,13 +97,15 @@ export function RichTextEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: { levels: [1, 2] },
+        heading: { levels: [1, 2, 3] },
         code: false,
-        codeBlock: false,
         // A link would be one click away from navigating the app's window.
         link: false
       }),
       Highlight,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: placeholder ?? '' }),
       ...(links ? [wikiLinksExtension(linksRef)] : [])
     ],
@@ -165,6 +180,8 @@ export function RichTextEditor({
       }}
     >
       {editor && box && editable && <FormatMenu editor={editor} scrollTarget={box} />}
+      {editor && box && editable && <TableMenu editor={editor} scrollTarget={box} />}
+      {editor && links && editable && <SlashMenu editor={editor} />}
       {editor && links && <WikiSuggest editor={editor} source={links} />}
       <EditorContent editor={editor} className={contentClassName} />
     </div>
@@ -191,6 +208,7 @@ function FormatMenu({
       highlight: e.isActive('highlight'),
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
+      tasks: e.isActive('taskList'),
       quote: e.isActive('blockquote')
     })
   })
@@ -274,6 +292,13 @@ function FormatMenu({
         <ListOrdered />
       </MenuButton>
       <MenuButton
+        label="Checklist"
+        on={active.tasks}
+        onClick={() => chain().toggleTaskList().run()}
+      >
+        <ListChecks />
+      </MenuButton>
+      <MenuButton
         label="Citação"
         on={active.quote}
         onClick={() => chain().toggleBlockquote().run()}
@@ -287,6 +312,54 @@ function FormatMenu({
         onClick={() => chain().unsetAllMarks().clearNodes().run()}
       >
         <RemoveFormatting />
+      </MenuButton>
+    </BubbleMenu>
+  )
+}
+
+/** Rows and columns, in a small bar over the table the caret is in. */
+function TableMenu({
+  editor,
+  scrollTarget
+}: {
+  editor: Editor
+  scrollTarget: HTMLElement
+}): JSX.Element {
+  const chain = (): ReturnType<Editor['chain']> => editor.chain().focus()
+  return (
+    <BubbleMenu
+      editor={editor}
+      pluginKey="tableMenu"
+      shouldShow={({ editor: e, state }) => e.isActive('table') && state.selection.empty}
+      getReferencedVirtualElement={() => {
+        const { node } = editor.view.domAtPos(editor.state.selection.from)
+        const el = node instanceof Element ? node : node.parentElement
+        const table = el?.closest('table')
+        return table ? { getBoundingClientRect: () => table.getBoundingClientRect() } : null
+      }}
+      options={{ placement: 'top-end', offset: 6, strategy: 'fixed', scrollTarget }}
+      className="z-[60] flex items-center gap-0.5 rounded-lg border border-border bg-surface-elevated p-0.5 shadow-elevated"
+    >
+      <MenuButton label="Linha abaixo" on={false} onClick={() => chain().addRowAfter().run()}>
+        <BetweenHorizontalStart />
+      </MenuButton>
+      <MenuButton
+        label="Coluna à direita"
+        on={false}
+        onClick={() => chain().addColumnAfter().run()}
+      >
+        <BetweenVerticalStart />
+      </MenuButton>
+      <Divider />
+      <MenuButton label="Tirar esta linha" on={false} onClick={() => chain().deleteRow().run()}>
+        <Rows2 />
+      </MenuButton>
+      <MenuButton label="Tirar esta coluna" on={false} onClick={() => chain().deleteColumn().run()}>
+        <Columns2 />
+      </MenuButton>
+      <Divider />
+      <MenuButton label="Excluir a tabela" on={false} onClick={() => chain().deleteTable().run()}>
+        <Trash2 />
       </MenuButton>
     </BubbleMenu>
   )

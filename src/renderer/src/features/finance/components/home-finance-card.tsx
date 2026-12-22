@@ -13,7 +13,7 @@ import { percent } from '../utils/money'
 import { currentMonth } from '@/lib/dates'
 
 /**
- * The finance strip on the Focus HUB home screen: balance, what left this
+ * The finance strip on the Shikai home screen: balance, what left this
  * month, what was saved, and the leading goal. Hidden entirely until there is
  * something to show, so it never competes with the timer on day one.
  */
@@ -50,7 +50,7 @@ export function HomeFinanceCard(): JSX.Element | null {
     >
       <div className="mb-3 flex items-center gap-2">
         <Wallet className="h-3.5 w-3.5 text-primary" />
-        <span className="text-xs font-semibold">Finance HUB</span>
+        <span className="text-xs font-semibold">Finanças</span>
         {urgent > 0 && (
           <span className="rounded-full bg-destructive/15 px-1.5 py-px text-[10px] font-semibold text-destructive">
             {urgent} urgente{urgent > 1 ? 's' : ''}
@@ -81,7 +81,10 @@ export function HomeFinanceCard(): JSX.Element | null {
               <DynamicIcon name={goal.icon} className="h-3 w-3" />
             </span>
             <span className="min-w-0 flex-1 truncate text-xs">{goal.name}</span>
-            <Money cents={goal.targetAmount - goal.currentAmount} className="text-[11px] text-muted-foreground" />
+            <Money
+              cents={goal.targetAmount - goal.currentAmount}
+              className="text-[11px] text-muted-foreground"
+            />
           </div>
           <ProgressBar value={percent(goal.currentAmount, goal.targetAmount)} className="h-1.5" />
         </div>

@@ -5,7 +5,7 @@ import { toPlainText } from '@/lib/rich-text'
 import { cn } from '@/lib/utils'
 
 /**
- * Save text as a .txt in Downloads › Focus HUB › <folder>, and say where.
+ * Save text as a .txt in Downloads › Shikai › <folder>, and say where.
  * Formatted text goes out clean — the reader of a .txt sees no markup.
  */
 export async function exportTextFile(
@@ -22,7 +22,7 @@ export async function exportTextFile(
     const path = res.path
     push({
       title: `${path.split(/[\\/]/).pop()} salvo`,
-      lines: [`Downloads › Focus HUB › ${path.split(/[\\/]/).slice(-2, -1)[0]}`],
+      lines: [`Downloads › Shikai › ${path.split(/[\\/]/).slice(-2, -1)[0]}`],
       hint: 'Clique para mostrar na pasta',
       onClick: () => window.focusHub.revealExport(path),
       variant: 'success',
@@ -45,7 +45,7 @@ export function ExportTextButton({
   value,
   className
 }: {
-  /** The folder under Downloads › Focus HUB — the card's title. */
+  /** The folder under Downloads › Shikai — the card's title. */
   folder: string
   /** The file's name, without ".txt": the field's label. */
   name: string

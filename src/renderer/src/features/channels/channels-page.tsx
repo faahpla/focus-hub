@@ -101,7 +101,7 @@ export function ChannelsPage(): JSX.Element {
             <p className="text-base font-semibold">Conecte seus canais</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
               Views, seguidores, retenção e receita de cada rede aparecem aqui, e cada vídeo
-              publicado se liga ao card dele. Só leitura: o Focus HUB não publica nem muda nada nas
+              publicado se liga ao card dele. Só leitura: o Shikai não publica nem muda nada nas
               suas contas.
             </p>
             {!state.available.youtube && (

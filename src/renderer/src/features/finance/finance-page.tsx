@@ -92,10 +92,8 @@ export function FinancePage(): JSX.Element {
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 px-8 pb-4 pt-8">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Finance HUB</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Seu dinheiro no mesmo lugar que o seu foco.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Finanças</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Seu dinheiro, claro e num lugar só.</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -189,7 +187,7 @@ function FinanceSettingsDialog({ onClose }: { onClose: () => void }): JSX.Elemen
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogTitle className="mb-4">Ajustes do Finance HUB</DialogTitle>
+        <DialogTitle className="mb-4">Ajustes das finanças</DialogTitle>
 
         <div className="space-y-1">
           <Row
@@ -258,7 +256,7 @@ function FinanceSettingsDialog({ onClose }: { onClose: () => void }): JSX.Elemen
 
           <Row
             title="Mostrar no Início"
-            description="Um resumo financeiro no painel principal do Focus HUB."
+            description="Um resumo financeiro no painel principal do Shikai."
           >
             <Switch
               checked={settings.showOnHome}
@@ -268,7 +266,7 @@ function FinanceSettingsDialog({ onClose }: { onClose: () => void }): JSX.Elemen
 
           <Row
             title="PIN de acesso"
-            description="Pede 4 dígitos ao abrir o Finance HUB. Protege de quem olha a tela — não é criptografia: o arquivo de dados continua legível no seu Windows."
+            description="Pede 4 dígitos ao abrir as finanças. Protege de quem olha a tela — não é criptografia: o arquivo de dados continua legível no seu Windows."
           >
             <PinSettings />
           </Row>

@@ -41,8 +41,8 @@ export function RecurringPage(): JSX.Element {
         </div>
         <h2 className="text-xl font-semibold tracking-tight">Contas e receitas fixas</h2>
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          Cadastre Netflix, aluguel, internet, salário — o Finance HUB lança tudo automaticamente
-          todo mês e avisa antes de vencer. Você só confirma o pagamento.
+          Cadastre Netflix, aluguel, internet, salário — o app lança tudo automaticamente todo mês e
+          avisa antes de vencer. Você só confirma o pagamento.
         </p>
         <div className="mt-6 flex gap-2">
           <Button variant="primary" onClick={() => setCreating('expense')}>
@@ -52,9 +52,7 @@ export function RecurringPage(): JSX.Element {
             <Plus className="h-4 w-4" /> Receita fixa
           </Button>
         </div>
-        {creating && (
-          <RecurringDialog defaultType={creating} onClose={() => setCreating(null)} />
-        )}
+        {creating && <RecurringDialog defaultType={creating} onClose={() => setCreating(null)} />}
       </div>
     )
   }
@@ -89,7 +87,12 @@ export function RecurringPage(): JSX.Element {
       </div>
 
       <RuleGroup title="Contas fixas" rules={expenses} onEdit={setEditing} onToggle={saveFinance} />
-      <RuleGroup title="Receitas fixas" rules={incomes} onEdit={setEditing} onToggle={saveFinance} />
+      <RuleGroup
+        title="Receitas fixas"
+        rules={incomes}
+        onEdit={setEditing}
+        onToggle={saveFinance}
+      />
 
       {creating && <RecurringDialog defaultType={creating} onClose={() => setCreating(null)} />}
       {editing && <RecurringDialog rule={editing} onClose={() => setEditing(null)} />}

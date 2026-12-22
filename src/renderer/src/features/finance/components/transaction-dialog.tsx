@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 import type { PaymentMethod, Transaction, TransactionType } from '@shared/finance'
 import { PAYMENT_METHOD_LABEL } from '@shared/finance'
 import { Field, MoneyInput, SegmentedControl, TagsInput } from './form'
-import { AccountSelect, CardSelect, CategorySelect, ProjectSelect } from './pickers'
+import { AccountSelect, CardSelect, CategorySelect, SpaceSelect } from './pickers'
 import { useFinance } from '../hooks/use-finance'
 import { allTags } from '../services/finance-engine'
 import { buildInstallments } from '../services/installments-service'
@@ -171,7 +171,12 @@ export function TransactionDialog({
             onChange={(type) =>
               patch({
                 type,
-                method: type === 'transfer' ? 'transfer' : draft.method === 'transfer' ? 'pix' : draft.method,
+                method:
+                  type === 'transfer'
+                    ? 'transfer'
+                    : draft.method === 'transfer'
+                      ? 'pix'
+                      : draft.method,
                 cardId: type === 'transfer' ? undefined : draft.cardId
               })
             }
@@ -288,8 +293,8 @@ export function TransactionDialog({
             </Field>
           )}
 
-          <Field label="Projeto (opcional)" hint="Conta no orçamento do projeto no Focus HUB.">
-            <ProjectSelect value={draft.projectId} onChange={(projectId) => patch({ projectId })} />
+          <Field label="Espaço (opcional)" hint="De qual canal é esse gasto ou ganho.">
+            <SpaceSelect value={draft.boardId} onChange={(boardId) => patch({ boardId })} />
           </Field>
         </div>
 

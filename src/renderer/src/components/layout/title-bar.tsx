@@ -1,33 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import {
-  ArrowDownCircle,
-  Minus,
-  Pause,
-  Play,
-  RefreshCw,
-  ShieldAlert,
-  Square,
-  X
-} from 'lucide-react'
-import { useSessionStore } from '@/stores/session-store'
+import { ArrowDownCircle, Minus, RefreshCw, Square, X } from 'lucide-react'
+import { APP_NAME, BrandMark } from '@/components/brand'
 import { cn } from '@/lib/utils'
 import type { UpdateStatus } from '@shared/types'
 
 export function TitleBar(): JSX.Element {
-  const [elevated, setElevated] = useState(false)
-
-  // Running as administrator is invisible and has real consequences: Windows
-  // blocks the Snipping Tool over the window, and a normal launch can't bring
-  // this one back. Say so where it can't be missed.
-  useEffect(() => {
-    let alive = true
-    window.focusHub.getAppInfo().then((i) => alive && setElevated(i.elevated))
-    return () => {
-      alive = false
-    }
-  }, [])
-
   /*
     Above a dialog's backdrop (z-50) and clickable through it: Radix turns off
     pointer events on the page while a dialog is open, which left no way to
@@ -39,21 +16,10 @@ export function TitleBar(): JSX.Element {
       className="drag pointer-events-auto relative z-[55] flex h-10 shrink-0 items-center justify-between pl-4 pr-2"
     >
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <span className="h-2.5 w-2.5 rounded-full bg-primary shadow-glow" />
-        Focus HUB
-        {elevated && (
-          <button
-            onClick={() => window.focusHub.relaunchNormal()}
-            title="Rodando como administrador. Assim o Windows não deixa a Ferramenta de Recorte aparecer sobre o app, e abrir pelo atalho não traz esta janela de volta. Clique para fechar e reabrir normalmente."
-            className="no-drag flex items-center gap-1 rounded-md border border-orange-500/30 bg-orange-500/10 px-1.5 py-0.5 text-[10px] font-medium text-orange-400 transition-colors hover:bg-orange-500/20"
-          >
-            <ShieldAlert className="h-3 w-3" />
-            admin
-          </button>
-        )}
+        <BrandMark className="h-4 w-4" />
+        <span className="font-semibold tracking-wide text-foreground/90">{APP_NAME}</span>
         <UpdatePill />
       </div>
-      <FocusPill />
       <div className="no-drag flex items-center gap-1">
         <WinButton onClick={() => window.focusHub.minimize()} aria-label="Minimizar">
           <Minus className="h-3.5 w-3.5" />
@@ -85,57 +51,6 @@ function WinButton({
       )}
       {...props}
     />
-  )
-}
-
-/**
- * A running focus session, on every screen. The timer used to live only on
- * the home screen and the focus page, so leaving them made it easy to forget
- * a session was on — or that focus mode existed at all.
- */
-function FocusPill(): JSX.Element | null {
-  const navigate = useNavigate()
-  const phase = useSessionStore((s) => s.phase)
-  const title = useSessionStore((s) => s.taskTitle)
-  const togglePause = useSessionStore((s) => s.togglePause)
-  // Whole seconds only: the pill re-renders once a second, not on every tick.
-  const remaining = useSessionStore((s) =>
-    Math.max(0, Math.ceil(s.plannedSeconds - s.focusedSeconds))
-  )
-  if (phase !== 'running' && phase !== 'paused') return null
-
-  const paused = phase === 'paused'
-  const clock = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
-
-  return (
-    <div
-      className={cn(
-        'no-drag absolute left-1/2 flex max-w-[40%] -translate-x-1/2 items-center gap-1 rounded-lg border py-0.5 pl-2 pr-0.5 text-xs',
-        paused
-          ? 'border-border bg-surface-elevated text-muted-foreground'
-          : 'border-primary/40 bg-primary/10 text-primary'
-      )}
-    >
-      <button
-        onClick={() => navigate('/foco')}
-        title="Abrir o modo foco"
-        className="flex min-w-0 items-center gap-2"
-      >
-        <span
-          className={cn('h-1.5 w-1.5 shrink-0 rounded-full', paused ? 'bg-muted-foreground' : 'animate-pulse bg-primary')}
-        />
-        <span className="truncate font-medium">{title}</span>
-        <span className="shrink-0 font-semibold tabular">{paused ? 'pausado' : clock}</span>
-      </button>
-      <button
-        onClick={togglePause}
-        title={paused ? 'Continuar' : 'Pausar'}
-        aria-label={paused ? 'Continuar' : 'Pausar'}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-primary/20"
-      >
-        {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-      </button>
-    </div>
   )
 }
 
@@ -178,7 +93,7 @@ function UpdatePill(): JSX.Element | null {
     return (
       <button
         onClick={() => window.focusHub.installUpdate()}
-        title="Fecha o Focus HUB, instala a versão nova e abre de novo. Seus dados ficam."
+        title="Fecha o Shikai, instala a versão nova e abre de novo. Seus dados ficam."
         className="no-drag relative flex items-center gap-1 rounded-md border border-success/40 bg-success/15 px-2 py-0.5 text-[10px] font-semibold text-success transition-colors hover:bg-success/25"
       >
         <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2">

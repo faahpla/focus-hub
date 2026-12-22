@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Clock, Maximize2, Timer, Trash2, X } from 'lucide-react'
+import { Check, Clock, Maximize2, Trash2, X } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -9,20 +9,35 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ChecklistPanel } from '@/features/session/checklist-panel'
+import { ChecklistPanel } from '@/components/checklist-panel'
 import { ScriptReader } from '@/features/boards/script-reader'
-import { PlanningSection } from '@/features/planner/components/planning-section'
+import { PlanningSection } from './planning-section'
 import { useAppStore } from '@/stores/app-store'
 import { useAutosavedText } from '@/hooks/use-autosave'
 import type { Priority, Task, TaskStatus } from '@shared/types'
-import { formatDuration } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const PRIORITY: { id: Priority; label: string; className: string }[] = [
-  { id: 'low', label: 'Baixa', className: 'data-[on=true]:bg-muted data-[on=true]:text-foreground' },
-  { id: 'medium', label: 'Média', className: 'data-[on=true]:bg-accent/20 data-[on=true]:text-accent' },
-  { id: 'high', label: 'Alta', className: 'data-[on=true]:bg-orange-500/20 data-[on=true]:text-orange-400' },
-  { id: 'urgent', label: 'Urgente', className: 'data-[on=true]:bg-destructive/20 data-[on=true]:text-destructive' }
+  {
+    id: 'low',
+    label: 'Baixa',
+    className: 'data-[on=true]:bg-muted data-[on=true]:text-foreground'
+  },
+  {
+    id: 'medium',
+    label: 'Média',
+    className: 'data-[on=true]:bg-accent/20 data-[on=true]:text-accent'
+  },
+  {
+    id: 'high',
+    label: 'Alta',
+    className: 'data-[on=true]:bg-orange-500/20 data-[on=true]:text-orange-400'
+  },
+  {
+    id: 'urgent',
+    label: 'Urgente',
+    className: 'data-[on=true]:bg-destructive/20 data-[on=true]:text-destructive'
+  }
 ]
 
 const STATUS: { id: TaskStatus; label: string }[] = [
@@ -144,7 +159,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }): JSX
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div>
             <div>
               <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
                 <Clock className="h-3.5 w-3.5 text-muted-foreground" /> Tempo estimado (min)
@@ -159,14 +174,6 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }): JSX
                 placeholder="—"
                 className="h-9"
               />
-            </div>
-            <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
-                <Timer className="h-3.5 w-3.5 text-muted-foreground" /> Tempo focado
-              </p>
-              <div className="flex h-9 items-center rounded-xl border border-border/70 bg-surface/40 px-3 text-sm tabular text-muted-foreground">
-                {formatDuration(task.actualMinutes * 60)}
-              </div>
             </div>
           </div>
 

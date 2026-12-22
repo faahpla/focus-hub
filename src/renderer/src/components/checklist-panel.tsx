@@ -150,9 +150,7 @@ export function ChecklistPanel({
           ))}
         </SortableList>
         {total === 0 && (
-          <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-            Nenhum item ainda.
-          </p>
+          <p className="px-2 py-4 text-center text-xs text-muted-foreground">Nenhum item ainda.</p>
         )}
       </div>
       <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-2">

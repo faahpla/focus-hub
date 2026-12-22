@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Brain,
-  Download,
   FileText,
   Inbox,
   Layers,
@@ -11,6 +9,7 @@ import {
   Pin,
   Plus,
   Search,
+  StickyNote,
   Tag
 } from 'lucide-react'
 import {
@@ -23,26 +22,29 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/stores/app-store'
 import { useBrainUiStore, type BrainFilter } from '@/stores/brain-ui-store'
-import { useToastStore } from '@/stores/toast-store'
 import { COLUMN_COLORS } from '@/features/boards/board-templates'
 import { relativeDayLabel, toDayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import type { BrainNote, BrainTopic } from '@shared/types'
-import { noteMatches, notesFromBoard, snippetOf } from './brain-links'
-import { NoteEditor, useCreateNote } from './note-editor'
+import type { Board, BrainNote, BrainTopic } from '@shared/types'
+import { noteMatches, snippetOf } from './brain-links'
+import { NoteEditor } from './note-editor'
+import { NoteIcon } from './note-icon'
+import { spaceOf, useCreateNote } from './note-actions'
 import { BrainGraph } from './brain-graph'
 
 /**
- * The Brain: notes for insights, theories and ideas, gathered under topics
- * and linked to each other with `[[Título]]`.
+ * Notas: insights, theories and ideas, gathered under topics and linked to
+ * each other with `[[Título]]`. Every note is here, the pages of the spaces
+ * included — this is the one place to look through all of them.
  *
  * Three columns, like a mail app: where to look on the left, the notes in the
  * middle, the open note on the right. Captured ideas land in the inbox until
  * they get a topic.
  */
-export function BrainPage(): JSX.Element {
+export function NotesPage(): JSX.Element {
   const notes = useAppStore((s) => s.brainNotes)
   const topics = useAppStore((s) => s.brainTopics)
+  const boards = useAppStore((s) => s.boards)
   const { selectedId, filter, search, view, select, setFilter, setSearch, setView } =
     useBrainUiStore()
   const createNote = useCreateNote()
@@ -56,10 +58,10 @@ export function BrainPage(): JSX.Element {
       all: notes.length,
       inbox: notes.filter((n) => n.inbox).length,
       pinned: notes.filter((n) => n.pinned).length,
-      loose: notes.filter((n) => n.topics.length === 0).length,
+      loose: notes.filter((n) => isLoose(n, boards)).length,
       byTopic
     }
-  }, [notes])
+  }, [notes, boards])
 
   // A search looks through every note, whatever is selected on the left.
   const listed = useMemo(() => {
@@ -67,7 +69,7 @@ export function BrainPage(): JSX.Element {
       if (search.trim()) return noteMatches(n, search)
       if (filter === 'inbox') return !!n.inbox
       if (filter === 'pinned') return !!n.pinned
-      if (filter === 'loose') return n.topics.length === 0
+      if (filter === 'loose') return isLoose(n, boards)
       if (filter.startsWith('topic:')) return n.topics.includes(filter.slice(6))
       return true
     }
@@ -76,7 +78,7 @@ export function BrainPage(): JSX.Element {
       .sort(
         (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt)
       )
-  }, [notes, filter, search])
+  }, [notes, boards, filter, search])
 
   const selected = notes.find((n) => n.id === selectedId)
 
@@ -88,11 +90,12 @@ export function BrainPage(): JSX.Element {
 
   const newNote = (): void => {
     setView('notes')
-    createNote({
+    const note = createNote({
       topics: filter.startsWith('topic:') ? [filter.slice(6)] : [],
       inbox: filter === 'inbox' ? true : undefined,
       pinned: filter === 'pinned' ? true : undefined
     })
+    select(note.id)
   }
 
   // Ctrl+N: a new note, from anywhere on this page.
@@ -113,7 +116,7 @@ export function BrainPage(): JSX.Element {
       <aside className="flex w-60 shrink-0 flex-col border-r border-border/60">
         <div className="flex items-center justify-between px-4 pb-3 pt-6">
           <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <Brain className="h-5 w-5 text-primary" /> Brain
+            <StickyNote className="h-5 w-5 text-primary" /> Notas
           </h1>
           <Button size="sm" variant="primary" onClick={newNote} title="Nova nota (Ctrl+N)">
             <Plus className="h-3.5 w-3.5" /> Nota
@@ -166,7 +169,7 @@ export function BrainPage(): JSX.Element {
           />
           <NavItem icon={FileText} label="Todas as notas" count={counts.all} value="all" />
           <NavItem icon={Pin} label="Fixadas" count={counts.pinned} value="pinned" />
-          <NavItem icon={Layers} label="Sem tópico" count={counts.loose} value="loose" />
+          <NavItem icon={Layers} label="Sem lugar" count={counts.loose} value="loose" />
 
           <TopicsHeader />
           {sortedTopics.map((topic) => (
@@ -178,8 +181,6 @@ export function BrainPage(): JSX.Element {
             </p>
           )}
         </nav>
-
-        <ImportBoard />
       </aside>
 
       {view === 'map' ? (
@@ -216,6 +217,7 @@ export function BrainPage(): JSX.Element {
                     key={note.id}
                     note={note}
                     topics={topics}
+                    space={spaceOf(note, boards)}
                     active={note.id === selectedId}
                     onClick={() => select(note.id)}
                   />
@@ -230,14 +232,16 @@ export function BrainPage(): JSX.Element {
               <NoteEditor key={selected.id} note={selected} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
-                <Brain className="h-10 w-10 text-primary/60" />
+                <StickyNote className="h-10 w-10 text-primary/60" />
                 <p className="text-sm text-muted-foreground">
                   Escolha uma nota, ou crie uma nova com{' '}
                   <kbd className="rounded border border-border px-1 text-[11px]">Ctrl N</kbd>.
                 </p>
                 <p className="max-w-sm text-xs text-muted-foreground/80">
                   Dentro de uma nota, digite <span className="font-medium text-foreground">[[</span>{' '}
-                  para ligá-la a outra. As ligações aparecem nas duas pontas.
+                  para ligar a outra nota ou card, e{' '}
+                  <span className="font-medium text-foreground">/</span> para checklist, tabela e
+                  títulos.
                 </p>
               </div>
             )}
@@ -248,10 +252,14 @@ export function BrainPage(): JSX.Element {
   )
 }
 
+/** Nowhere yet: no topic, and not a page of a space. */
+const isLoose = (n: BrainNote, boards: Board[]): boolean =>
+  n.topics.length === 0 && !spaceOf(n, boards)
+
 function filterLabel(filter: BrainFilter, topics: BrainTopic[]): string {
   if (filter === 'inbox') return 'Caixa de entrada'
   if (filter === 'pinned') return 'Fixadas'
-  if (filter === 'loose') return 'Sem tópico'
+  if (filter === 'loose') return 'Sem lugar'
   if (filter.startsWith('topic:'))
     return topics.find((t) => t.id === filter.slice(6))?.name ?? 'Tópico'
   return 'Todas as notas'
@@ -474,11 +482,13 @@ function TopicItem({ topic, count }: { topic: BrainTopic; count: number }): JSX.
 function NoteRow({
   note,
   topics,
+  space,
   active,
   onClick
 }: {
   note: BrainNote
   topics: BrainTopic[]
+  space?: Board
   active: boolean
   onClick: () => void
 }): JSX.Element {
@@ -497,6 +507,7 @@ function NoteRow({
       )}
     >
       <div className="flex items-center gap-1.5">
+        {note.icon && <NoteIcon note={note} />}
         {note.pinned && <Pin className="h-3 w-3 shrink-0 text-primary" />}
         {note.inbox && (
           <span
@@ -519,6 +530,15 @@ function NoteRow({
         </p>
       )}
       <div className="mt-1.5 flex items-center gap-1.5">
+        {space && (
+          <span className="flex min-w-0 items-center gap-1 text-[10px] font-medium text-muted-foreground">
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{ background: `hsl(${space.color})` }}
+            />
+            <span className="truncate">{space.name}</span>
+          </span>
+        )}
         {dots.slice(0, 3).map((t) => (
           <span
             key={t.id}
@@ -533,69 +553,5 @@ function NoteRow({
         </span>
       </div>
     </button>
-  )
-}
-
-/**
- * Bring a board used as a brain — the one called BRAIN — into notes. Shows
- * only while it has cards not brought in yet; the board itself is untouched.
- */
-function ImportBoard(): JSX.Element | null {
-  const boards = useAppStore((s) => s.boards)
-  const cards = useAppStore((s) => s.cards)
-  const notes = useAppStore((s) => s.brainNotes)
-  const topics = useAppStore((s) => s.brainTopics)
-  const saveBrainNotes = useAppStore((s) => s.saveBrainNotes)
-  const saveBrainTopics = useAppStore((s) => s.saveBrainTopics)
-  const push = useToastStore((s) => s.push)
-  const [busy, setBusy] = useState(false)
-
-  const pending = useMemo(() => {
-    const brought = new Set(notes.map((n) => n.fromCardId).filter(Boolean))
-    return boards
-      .filter((b) => /^brain$/i.test(b.name.trim()))
-      .map((board) => ({
-        board,
-        count: cards.filter((c) => c.boardId === board.id && !brought.has(c.id)).length
-      }))
-      .filter((p) => p.count > 0)
-  }, [boards, cards, notes])
-
-  if (pending.length === 0) return null
-  const { board, count } = pending[0]
-
-  const run = async (): Promise<void> => {
-    setBusy(true)
-    const result = notesFromBoard(board, cards, notes, topics)
-    await saveBrainTopics(result.topics)
-    await saveBrainNotes(result.notes)
-    setBusy(false)
-    push({
-      title: `${result.notes.length} notas trazidas do quadro ${board.name}`,
-      lines: [
-        `${result.topics.length - topics.length} tópicos novos, um por coluna.`,
-        'O quadro continua lá, intacto.'
-      ],
-      variant: 'success',
-      duration: 8000
-    })
-  }
-
-  return (
-    <div className="m-3 rounded-xl border border-primary/30 bg-primary/[0.07] p-3">
-      <p className="text-xs font-medium">Quadro {board.name}</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">
-        {count} cards para virar notas. Cada coluna vira um tópico; o quadro fica como está.
-      </p>
-      <Button
-        size="sm"
-        variant="primary"
-        className="mt-2 w-full"
-        onClick={() => void run()}
-        disabled={busy}
-      >
-        <Download className="h-3.5 w-3.5" /> {busy ? 'Trazendo…' : `Trazer ${count} cards`}
-      </Button>
-    </div>
   )
 }

@@ -15,10 +15,11 @@ import { Crosshair, Tag, Unlink } from 'lucide-react'
 import { useAppStore } from '@/stores/app-store'
 import { useBrainUiStore } from '@/stores/brain-ui-store'
 import { cn } from '@/lib/utils'
-import { linksIn, noteMatches, notesByTitle, titleKey } from './brain-links'
+import { linksIn, noteMatches, byTitleKey, titleKey } from './brain-links'
+import { spaceOf } from './note-actions'
 
 /**
- * The Brain as a map, like Obsidian's graph: every note a dot, every
+ * The notes as a map, like Obsidian's graph: every note a dot, every
  * `[[link]]` a line. Topics can show as hubs that pull their notes together,
  * so each anime reads as a cluster and the links that cross between them
  * stand out.
@@ -60,6 +61,7 @@ function token(name: string, alpha = 1): string {
 export function BrainGraph({ onOpen }: { onOpen: (noteId: string) => void }): JSX.Element {
   const notes = useAppStore((s) => s.brainNotes)
   const topics = useAppStore((s) => s.brainTopics)
+  const boards = useAppStore((s) => s.boards)
   const filter = useBrainUiStore((s) => s.filter)
   const search = useBrainUiStore((s) => s.search)
   const setFilter = useBrainUiStore((s) => s.setFilter)
@@ -78,13 +80,23 @@ export function BrainGraph({ onOpen }: { onOpen: (noteId: string) => void }): JS
 
   // ---- The graph's shape ----------------------------------------------------
   const graph = useMemo(() => {
-    const byTitle = notesByTitle(notes)
+    const byTitle = byTitleKey(notes)
     const topicById = new Map(topics.map((t) => [t.id, t]))
     const links: GLink[] = []
     const degree = new Map<string, number>()
     const bump = (id: string): void => void degree.set(id, (degree.get(id) ?? 0) + 1)
 
     const seen = new Set<string>()
+    const ids = new Set(notes.map((n) => n.id))
+    for (const note of notes) {
+      // A page hangs from the page it is under, linked in the text or not.
+      if (note.parentId && ids.has(note.parentId)) {
+        seen.add([note.id, note.parentId].sort().join('|'))
+        links.push({ source: note.id, target: note.parentId, kind: 'link' })
+        bump(note.id)
+        bump(note.parentId)
+      }
+    }
     for (const note of notes) {
       for (const title of linksIn(note.body)) {
         const target = byTitle.get(titleKey(title))
@@ -109,7 +121,7 @@ export function BrainGraph({ onOpen }: { onOpen: (noteId: string) => void }): JS
         id: note.id,
         kind: 'note',
         label: note.title || 'Sem título',
-        color: first?.color,
+        color: first?.color ?? spaceOf(note, boards)?.color,
         r: 3.5 + Math.sqrt(degree.get(note.id) ?? 0) * 2.2
       })
     }
@@ -134,7 +146,7 @@ export function BrainGraph({ onOpen }: { onOpen: (noteId: string) => void }): JS
       }
     }
     return { nodes, links: visibleLinks }
-  }, [notes, topics, prefs.topics, prefs.orphans])
+  }, [notes, topics, boards, prefs.topics, prefs.orphans])
 
   // Who touches whom, for lighting up neighbours.
   const neighbours = useMemo(() => {
@@ -283,8 +295,8 @@ export function BrainGraph({ onOpen }: { onOpen: (noteId: string) => void }): JS
       const text = n.label.length > limit ? `${n.label.slice(0, limit - 1).trimEnd()}…` : n.label
       ctx.font =
         n.kind === 'topic'
-          ? '600 12px Inter, system-ui, sans-serif'
-          : `${isHovered ? 600 : 500} 11px Inter, system-ui, sans-serif`
+          ? "600 12px 'Inter Variable', system-ui, sans-serif"
+          : `${isHovered ? 600 : 500} 11px 'Inter Variable', system-ui, sans-serif`
       const w = ctx.measureText(text).width
       const box = { x: sx - w / 2 - 5, y: sy - 2, w: w + 10, h: 17 }
       if (!isHovered && overlaps(box)) continue

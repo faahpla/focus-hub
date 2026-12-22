@@ -14,9 +14,8 @@ import {
   Trash2,
   UserRound
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 import { useSyncStore } from '@/stores/sync-store'
-import { useBoardsUiStore } from '@/stores/boards-ui-store'
+import { useOpenSpace } from '@/features/brain/note-actions'
 import { peopleOf, personOf } from '@/features/sharing/people'
 import { PersonAvatar } from '@/features/sharing/person-badge'
 import { DynamicIcon } from '@/components/dynamic-icon'
@@ -69,8 +68,7 @@ export function CardContextMenu({
   const saveCard = useAppStore((s) => s.saveCard)
   const deleteCard = useAppStore((s) => s.deleteCard)
   const pushToast = useToastStore((s) => s.push)
-  const selectBoard = useBoardsUiStore((s) => s.select)
-  const navigate = useNavigate()
+  const openSpace = useOpenSpace()
   const ref = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<View>({ step: 'root' })
   // Deleting asks twice: with a shared board, one stray click takes the card
@@ -183,10 +181,7 @@ export function CardContextMenu({
       hint: `Clique para abrir ${destination.name}`,
       // Long enough to read it and decide to follow the card there.
       duration: 9000,
-      onClick: () => {
-        selectBoard(destination.id)
-        navigate('/boards')
-      }
+      onClick: () => openSpace(destination.id, 'quadro')
     })
     onClose()
   }
@@ -270,7 +265,7 @@ export function CardContextMenu({
               trailing={<ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
               onClick={() => setView({ step: 'boards' })}
             >
-              Mover para outro quadro
+              Mover para outro espaço
             </Item>
           )}
           {mayDelete && (
@@ -389,10 +384,7 @@ function LaneMark({ column }: { column: BoardColumn }): JSX.Element {
   if (column.done) return <CircleCheckBig className="h-3.5 w-3.5 text-success" />
   return (
     <span className="flex h-3.5 w-3.5 items-center justify-center">
-      <span
-        className="h-2 w-2 rounded-full"
-        style={{ backgroundColor: `hsl(${column.color})` }}
-      />
+      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: `hsl(${column.color})` }} />
     </span>
   )
 }

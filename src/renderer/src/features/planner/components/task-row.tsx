@@ -1,4 +1,4 @@
-import { Check, Clock, Link2, Lock, Play } from 'lucide-react'
+import { Check, Clock, Link2, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { DynamicIcon } from '@/components/dynamic-icon'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -31,15 +31,12 @@ const PRIORITY_LABEL: Record<Priority, string> = {
 export function TaskRow({
   task,
   onOpen,
-  onStart,
   compact,
   showTime = true,
   highlight
 }: {
   task: Task
   onOpen?: (task: Task) => void
-  /** Omitted when starting a focus session doesn't make sense here. */
-  onStart?: (task: Task) => void
   compact?: boolean
   showTime?: boolean
   highlight?: boolean
@@ -149,19 +146,6 @@ export function TaskRow({
             {formatMinutesShort(taskDuration(task, settings))}
           </span>
         </div>
-      )}
-
-      {onStart && !done && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            onStart(task)
-          }}
-          className="no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-primary/15 hover:text-primary group-hover:opacity-100"
-          title="Iniciar sessão de foco"
-        >
-          <Play className="h-3.5 w-3.5 fill-current" />
-        </button>
       )}
     </motion.div>
   )

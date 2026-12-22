@@ -8,7 +8,7 @@
  * number that can never lie.
  */
 
-import type { AppData, BoardCard, Session, Task } from '@shared/types'
+import type { AppData, BoardCard, Task } from '@shared/types'
 import type { GoalPeriod, PlannerGoal } from '@shared/planner'
 import { isChecked } from '@shared/planner'
 import {
@@ -77,7 +77,11 @@ export interface GoalProgress {
   range: GoalPeriodRange
 }
 
-export function goalProgress(goal: PlannerGoal, data: AppData, day: DayKey = today()): GoalProgress {
+export function goalProgress(
+  goal: PlannerGoal,
+  data: AppData,
+  day: DayKey = today()
+): GoalProgress {
   const range = periodRange(goal.period, day)
   let current = 0
   let unit = ''
@@ -101,18 +105,6 @@ export function goalProgress(goal: PlannerGoal, data: AppData, day: DayKey = tod
         if (!board || !isCardDone(card, board.columns)) return false
         return inRange(card.updatedAt, range)
       }).length
-      break
-    }
-    case 'hours': {
-      unit = 'horas'
-      const seconds = data.sessions
-        .filter((s: Session) => {
-          if (!inRange(s.startedAt, range)) return false
-          if (goal.projectId && s.projectId !== goal.projectId) return false
-          return true
-        })
-        .reduce((sum, s) => sum + s.focusedSeconds, 0)
-      current = Math.round((seconds / 3600) * 10) / 10
       break
     }
     case 'habit': {

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /*
- * Focus HUB Design System
+ * Shikai Design System
  * ------------------------------------------------------------------
  * A calm, premium, dark-first token set. Colors are stored as raw HSL
  * channels so Tailwind's <alpha-value> and arbitrary opacity work.
@@ -12,15 +12,15 @@
 @layer base {
   :root,
   [data-theme='dark'] {
-    --background: 240 20% 5%;
-    --foreground: 240 12% 96%;
+    --background: 240 6% 6%;
+    --foreground: 240 8% 95%;
 
-    --surface: 240 16% 9%;
-    --surface-hover: 240 15% 13%;
-    --surface-elevated: 240 16% 11%;
+    --surface: 240 5% 9%;
+    --surface-hover: 240 5% 13%;
+    --surface-elevated: 240 5% 12%;
 
-    --muted: 240 10% 16%;
-    --muted-foreground: 240 8% 60%;
+    --muted: 240 5% 18%;
+    --muted-foreground: 240 5% 61%;
 
     --primary: 250 82% 68%;
     --primary-foreground: 0 0% 100%;
@@ -47,15 +47,15 @@
     --platform-instagram: 330 80% 60%;
     --platform-facebook: 214 89% 60%;
 
-    --border: 240 14% 18%;
-    --input: 240 14% 20%;
+    --border: 240 5% 17%;
+    --input: 240 5% 20%;
     --ring: 250 82% 68%;
 
-    --radius: 16px;
-    --font-sans: 'Inter', system-ui, sans-serif;
+    --radius: 10px;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-    --glass-bg: 240 20% 8%;
+    --glass-bg: 240 6% 8%;
     --glass-border: 240 20% 100%;
   }
 
@@ -125,6 +125,15 @@
     user-select: none;
   }
 
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.7);
+    outline-offset: 1px;
+  }
+
+  kbd {
+    font-family: inherit;
+  }
+
   ::selection {
     background: hsl(var(--primary) / 0.35);
   }
@@ -157,6 +166,24 @@
     font-weight: 650;
     line-height: 1.3;
   }
+  .rich-text h3 {
+    margin: 0.5em 0 0.1em;
+    font-size: 1.05em;
+    font-weight: 650;
+  }
+  /* A note is read as a page: its headings get more room than in a card's box. */
+  .page-body .rich-text h1 {
+    margin-top: 1.3em;
+  }
+  .page-body .rich-text h2 {
+    margin: 1.4em 0 0.35em;
+  }
+  .page-body .rich-text h3 {
+    margin: 1.1em 0 0.25em;
+  }
+  .page-body .rich-text > :first-child {
+    margin-top: 0;
+  }
   .rich-text > :first-child {
     margin-top: 0;
   }
@@ -172,6 +199,101 @@
   }
   .rich-text li::marker {
     color: hsl(var(--muted-foreground));
+  }
+  /* Checklists: the box sits beside the text, and a ticked line steps back. */
+  .rich-text ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0;
+  }
+  .rich-text ul[data-type='taskList'] ul[data-type='taskList'] {
+    padding-left: 1.6em;
+  }
+  .rich-text ul[data-type='taskList'] > li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6em;
+    padding: 0.12em 0;
+  }
+  .rich-text ul[data-type='taskList'] > li > label {
+    display: flex;
+    height: 1lh;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  .rich-text ul[data-type='taskList'] > li > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .rich-text ul[data-type='taskList'] input {
+    appearance: none;
+    display: grid;
+    height: 1.05em;
+    width: 1.05em;
+    place-content: center;
+    cursor: pointer;
+    border: 1.5px solid hsl(var(--muted-foreground) / 0.6);
+    border-radius: 0.3em;
+    transition: border-color 0.15s;
+  }
+  .rich-text ul[data-type='taskList'] input:hover {
+    border-color: hsl(var(--primary));
+  }
+  .rich-text ul[data-type='taskList'] input:checked {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary));
+  }
+  .rich-text ul[data-type='taskList'] input:checked::after {
+    content: '';
+    height: 0.55em;
+    width: 0.3em;
+    margin-top: -0.1em;
+    transform: rotate(45deg);
+    border: solid hsl(var(--primary-foreground));
+    border-width: 0 0.14em 0.14em 0;
+  }
+  .rich-text li[data-checked='true'] > div > p {
+    color: hsl(var(--muted-foreground));
+    text-decoration: line-through;
+    text-decoration-color: hsl(var(--muted-foreground) / 0.5);
+  }
+  .rich-text .tableWrapper {
+    margin: 0.6em 0;
+    overflow-x: auto;
+  }
+  .rich-text table {
+    width: 100%;
+    margin: 0.6em 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.93em;
+  }
+  .rich-text .tableWrapper table {
+    margin: 0;
+  }
+  .rich-text th,
+  .rich-text td {
+    border: 1px solid hsl(var(--border));
+    padding: 0.4em 0.65em;
+    text-align: left;
+    vertical-align: top;
+  }
+  .rich-text th {
+    background: hsl(var(--surface-elevated));
+    font-weight: 600;
+  }
+  .rich-text .selectedCell {
+    background: hsl(var(--primary) / 0.14);
+  }
+  .rich-text pre {
+    margin: 0.6em 0;
+    overflow-x: auto;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.6em;
+    background: hsl(var(--surface));
+    padding: 0.8em 1em;
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    white-space: pre-wrap;
   }
   .rich-text blockquote {
     margin: 0.3em 0;
@@ -192,7 +314,7 @@
     margin: 0.8em 0;
     border-color: hsl(var(--border));
   }
-  /* [[Links]] between Brain notes. Missing ones: dashed, until clicked into being. */
+  /* [[Links]] between notes. Missing ones: dashed, until clicked into being. */
   .rich-text .wiki-link {
     cursor: pointer;
     border-radius: 0.2em;

@@ -42,21 +42,18 @@ module.exports = {
       },
       borderRadius: {
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 4px)',
-        sm: 'calc(var(--radius) - 8px)',
-        xl: 'calc(var(--radius) + 4px)',
-        '2xl': 'calc(var(--radius) + 10px)'
+        md: 'calc(var(--radius) - 3px)',
+        sm: 'calc(var(--radius) - 6px)',
+        xl: 'calc(var(--radius) + 2px)',
+        '2xl': 'calc(var(--radius) + 6px)'
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['var(--font-mono)', 'JetBrains Mono', 'ui-monospace', 'monospace']
       },
-      fontSize: {
-        timer: ['clamp(5rem, 18vw, 13rem)', { lineHeight: '1', letterSpacing: '-0.04em' }]
-      },
       boxShadow: {
         soft: '0 1px 2px 0 hsl(0 0% 0% / 0.12), 0 8px 24px -12px hsl(0 0% 0% / 0.5)',
-        glow: '0 0 0 1px hsl(var(--primary) / 0.25), 0 8px 40px -8px hsl(var(--primary) / 0.45)',
+        glow: '0 0 0 1px hsl(var(--primary) / 0.25), 0 4px 16px -8px hsl(var(--primary) / 0.4)',
         elevated: '0 20px 60px -20px hsl(0 0% 0% / 0.7)'
       },
       backdropBlur: {

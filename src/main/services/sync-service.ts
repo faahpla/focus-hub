@@ -85,7 +85,7 @@ const RETRY_MAX = 30_000
 
 const UNCONFIGURED: SyncResult = {
   ok: false,
-  error: 'Esta cópia do Focus HUB foi gerada sem a conexão com o servidor.'
+  error: 'Esta cópia do Shikai foi gerada sem a conexão com o servidor.'
 }
 const SIGNED_OUT: SyncResult = { ok: false, error: 'Entre na sua conta primeiro.' }
 
@@ -101,8 +101,10 @@ const isNetworkError = (error: ApiError): boolean => !error.code
 function describe(error: ApiError): string {
   if (isNetworkError(error)) return 'Sem conexão com o servidor. Tente de novo em instantes.'
   const m = error.message.toLowerCase()
-  if (m.includes('convite nao encontrado')) return 'Código não encontrado. Confira se copiou certinho.'
-  if (m.includes('convite expirado')) return 'Esse código expirou. Peça um novo para o dono do quadro.'
+  if (m.includes('convite nao encontrado'))
+    return 'Código não encontrado. Confira se copiou certinho.'
+  if (m.includes('convite expirado'))
+    return 'Esse código expirou. Peça um novo para o dono do quadro.'
   if (m.includes('ja e o dono')) return 'Você já é o dono desse quadro.'
   if (m.includes('mexer nas colunas')) return 'Seu acesso não permite mexer nas colunas.'
   if (m.includes('so o dono')) return 'Só o dono do quadro pode fazer isso.'
@@ -599,7 +601,8 @@ export class SyncService {
     if (!sb) return UNCONFIGURED
     if (!this.userId) return SIGNED_OUT
     const { data, error } = await sb.storage.from(ATTACHMENT_BUCKET).download(storagePath)
-    if (error || !data) return this.refuse(storageToApi((error ?? { message: 'vazio' }) as StorageFailure))
+    if (error || !data)
+      return this.refuse(storageToApi((error ?? { message: 'vazio' }) as StorageFailure))
     return { ok: true, bytes: Buffer.from(await data.arrayBuffer()) }
   }
 
@@ -775,14 +778,17 @@ export class SyncService {
     if (!card) return null
     const board = sharedBoard(data, card.boardId)
     if (!board?.shared || board.shared.role === 'owner') return null
-    return board.shared.can.deleteCards ? null : 'Seu acesso a esse quadro não inclui excluir cards.'
+    return board.shared.can.deleteCards
+      ? null
+      : 'Seu acesso a esse quadro não inclui excluir cards.'
   }
 
   checkBoardWrite(before: Board | undefined, after: Board): string | null {
     const share = before?.shared
     if (!before || !share || share.role === 'owner') return null
     const look = (b: Board): unknown[] => [b.name, b.icon, b.color, b.description ?? null]
-    if (!sameValue(look(before), look(after))) return 'Só o dono muda o nome e a aparência do quadro.'
+    if (!sameValue(look(before), look(after)))
+      return 'Só o dono muda o nome e a aparência do quadro.'
     if (!sameValue(before.personColors ?? {}, after.personColors ?? {})) {
       return 'Só o dono do quadro escolhe as cores das pessoas.'
     }

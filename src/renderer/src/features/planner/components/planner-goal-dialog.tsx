@@ -17,7 +17,7 @@ import {
 } from '@shared/planner'
 import { ColorPicker, Field, IconPicker } from '@/features/finance/components/form'
 
-const METRICS: GoalMetric[] = ['tasks', 'cards', 'hours', 'habit', 'manual']
+const METRICS: GoalMetric[] = ['cards', 'tasks', 'habit', 'manual']
 const PERIODS: GoalPeriod[] = ['week', 'month', 'quarter', 'year', 'none']
 
 /**
@@ -33,7 +33,6 @@ export function PlannerGoalDialog({
   onClose: () => void
 }): JSX.Element {
   const goals = useAppStore((s) => s.plannerGoals)
-  const projects = useAppStore((s) => s.projects)
   const boards = useAppStore((s) => s.boards)
   const habits = useAppStore((s) => s.habits)
   const savePlanner = useAppStore((s) => s.savePlanner)
@@ -78,7 +77,7 @@ export function PlannerGoalDialog({
             <Input
               autoFocus
               value={draft.name}
-              placeholder="Produzir 30 vídeos, 100h de edição…"
+              placeholder="Publicar 30 vídeos…"
               onChange={(e) => patch({ name: e.target.value })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && canSave) void save()
@@ -148,40 +147,16 @@ export function PlannerGoalDialog({
                 type="number"
                 min={0}
                 value={draft.manualProgress}
-                onChange={(e) => patch({ manualProgress: Math.max(0, Number(e.target.value) || 0) })}
+                onChange={(e) =>
+                  patch({ manualProgress: Math.max(0, Number(e.target.value) || 0) })
+                }
                 className="tabular"
               />
             </Field>
           )}
 
-          {(draft.metric === 'tasks' || draft.metric === 'hours') && (
-            <Field label="Só deste projeto" hint="Deixe vazio para contar tudo.">
-              <Select<string>
-                value={draft.projectId}
-                options={projects
-                  .filter((p) => !p.archived)
-                  .map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    adornment: (
-                      <DynamicIcon
-                        name={p.icon}
-                        className="h-3.5 w-3.5"
-                        style={{ color: `hsl(${p.color})` }}
-                      />
-                    )
-                  }))}
-                onChange={(projectId) => patch({ projectId })}
-                onClear={() => patch({ projectId: undefined })}
-                clearable
-                clearLabel="Todos os projetos"
-                placeholder="Todos os projetos"
-              />
-            </Field>
-          )}
-
           {draft.metric === 'cards' && (
-            <Field label="Só deste quadro" hint="Deixe vazio para contar todos os quadros.">
+            <Field label="Só deste espaço" hint="Deixe vazio para contar todos os espaços.">
               <Select<string>
                 value={draft.boardId}
                 options={boards.map((b) => ({
@@ -198,8 +173,8 @@ export function PlannerGoalDialog({
                 onChange={(boardId) => patch({ boardId })}
                 onClear={() => patch({ boardId: undefined })}
                 clearable
-                clearLabel="Todos os quadros"
-                placeholder="Todos os quadros"
+                clearLabel="Todos os espaços"
+                placeholder="Todos os espaços"
               />
             </Field>
           )}

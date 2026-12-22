@@ -20,7 +20,7 @@ import { usePlannerUi, type AgendaLayers, type AgendaView } from '@/stores/plann
 import { cn } from '@/lib/utils'
 import type { CalendarEvent } from '@shared/planner'
 import type { BoardCard, Task } from '@shared/types'
-import { TaskDetailDialog } from '@/features/projects/task-detail-dialog'
+import { TaskDetailDialog } from '../components/task-detail-dialog'
 import { CardDetailDialog } from '@/features/boards/card-detail-dialog'
 import { Timeline } from '../components/timeline'
 import { WeekBoard } from '../components/week-board'
@@ -51,7 +51,7 @@ const LAYERS: { id: keyof AgendaLayers; label: string; icon: React.ElementType }
 /**
  * One calendar for everything.
  *
- * The Finance HUB already had a calendar of its own, and habits and tasks would
+ * Finance already had a calendar of its own, and habits and tasks would
  * each have wanted another. Four calendars is exactly the "pile of separate
  * tools" this app is trying not to be — so there is one, and the layers decide
  * what it draws.

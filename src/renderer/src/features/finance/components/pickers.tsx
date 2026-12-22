@@ -7,17 +7,12 @@ import { accountBalance } from '../services/finance-engine'
 
 function dot(color: string): JSX.Element {
   return (
-    <span
-      className="h-2.5 w-2.5 shrink-0 rounded-full"
-      style={{ background: `hsl(${color})` }}
-    />
+    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `hsl(${color})` }} />
   )
 }
 
 function icon(name: string, color: string): JSX.Element {
-  return (
-    <DynamicIcon name={name} className="h-4 w-4 shrink-0" style={{ color: `hsl(${color})` }} />
-  )
+  return <DynamicIcon name={name} className="h-4 w-4 shrink-0" style={{ color: `hsl(${color})` }} />
 }
 
 /**
@@ -43,7 +38,11 @@ export function CategorySelect({
 
   const options: SelectOption<string>[] = []
   for (const parent of parents) {
-    options.push({ value: parent.id, label: parent.name, adornment: icon(parent.icon, parent.color) })
+    options.push({
+      value: parent.id,
+      label: parent.name,
+      adornment: icon(parent.icon, parent.color)
+    })
     for (const child of usable.filter((c) => c.parentId === parent.id)) {
       options.push({
         value: child.id,
@@ -136,21 +135,19 @@ export function CardSelect({
   )
 }
 
-/** Links a transaction or goal to a Focus HUB project. */
-export function ProjectSelect({
+/** Links a transaction or goal to a space. */
+export function SpaceSelect({
   value,
   onChange
 }: {
   value?: string
   onChange: (id?: string) => void
 }): JSX.Element {
-  // The selector returns the stored array by reference; filtering happens
-  // after it, so no new array is created inside the subscription.
-  const projects = useAppStore((s) => s.projects).filter((p) => !p.archived)
-  const options: SelectOption<string>[] = projects.map((p) => ({
-    value: p.id,
-    label: p.name,
-    adornment: icon(p.icon, p.color)
+  const boards = useAppStore((s) => s.boards)
+  const options: SelectOption<string>[] = boards.map((b) => ({
+    value: b.id,
+    label: b.name,
+    adornment: icon(b.icon, b.color)
   }))
 
   return (
@@ -160,8 +157,8 @@ export function ProjectSelect({
       onChange={onChange}
       onClear={() => onChange(undefined)}
       clearable
-      clearLabel="Sem projeto"
-      placeholder="Projeto"
+      clearLabel="Sem espaço"
+      placeholder="Espaço"
     />
   )
 }

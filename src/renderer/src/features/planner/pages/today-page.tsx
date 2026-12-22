@@ -9,7 +9,6 @@ import {
   Flame,
   Inbox,
   Plus,
-  Search,
   Sparkles,
   Target
 } from 'lucide-react'
@@ -21,20 +20,17 @@ import { DynamicIcon } from '@/components/dynamic-icon'
 import { useAppStore } from '@/stores/app-store'
 import { useToastStore } from '@/stores/toast-store'
 import { usePlannerUi } from '@/stores/planner-ui-store'
-import { useSessionStore } from '@/stores/session-store'
-import { useNavigatorStore } from '@/stores/navigator-store'
 import { uid } from '@/lib/utils'
-import type { Task } from '@shared/types'
-import { TaskDetailDialog } from '@/features/projects/task-detail-dialog'
+import { TaskDetailDialog } from '../components/task-detail-dialog'
 import { HomeFinanceCard } from '@/features/finance/components/home-finance-card'
 import { deliveries } from '@/features/boards/card-flow'
 import { CapacityBar } from '../components/capacity-bar'
 import { HabitStrip } from '../components/habit-strip'
 import { TaskRow } from '../components/task-row'
-import { TimerPanel } from '../components/timer-panel'
-import { NextDelivery, useHeroCardId } from '../components/next-delivery'
+import { SpacesGrid } from '@/features/home/spaces-grid'
+import { RecentNotes } from '@/features/home/recent-notes'
+import { NextDelivery, useNextDelivery } from '../components/next-delivery'
 import { DeliveriesList } from '../components/deliveries-list'
-import { ProductionPulse } from '../components/production-pulse'
 import { useCapacity, useDayTasks, useRollover } from '../hooks/use-planner'
 import { applyPlan, planDay, taskDuration } from '../services/scheduler'
 import { goalProgress, leadGoal } from '../services/goals-service'
@@ -53,17 +49,15 @@ function greeting(): string {
  * The screen the app opens on, built to answer one question before the user
  * has to click anything: what do I need to do now?
  *
- * The work lives on the boards, so the deliveries lead: the next one with the
- * button that starts focusing on it, then the rest of the week, then what is
- * in each stage. Tasks, appointments, habits and goals still show — when
- * there is something in them. An empty block is only noise.
+ * The next delivery leads, then the rest of the week beside the notes last
+ * worked on, then every space. Tasks, appointments, habits and goals show
+ * when there is something in them. An empty block is only noise.
  */
 export function TodayPage(): JSX.Element {
   const day = today()
   const navigate = useNavigate()
   const tasks = useAppStore((s) => s.tasks)
   const events = useAppStore((s) => s.events)
-  const projects = useAppStore((s) => s.projects)
   const cards = useAppStore((s) => s.cards)
   const boards = useAppStore((s) => s.boards)
   const settings = useAppStore((s) => s.planner)
@@ -71,9 +65,7 @@ export function TodayPage(): JSX.Element {
   const saveTasks = useAppStore((s) => s.saveTasks)
   const pushToast = useToastStore((s) => s.push)
   const setDay = usePlannerUi((s) => s.setDay)
-  const setSearchOpen = useNavigatorStore((s) => s.setSearchOpen)
-  const session = useSessionStore()
-  const heroCardId = useHeroCardId()
+  const next = useNextDelivery()
 
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -91,7 +83,8 @@ export function TodayPage(): JSX.Element {
   const loose = pending.filter((t) => !t.startTime)
 
   const todayEvents = useMemo(
-    () => events.filter((e) => e.date === day).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    () =>
+      events.filter((e) => e.date === day).sort((a, b) => a.startTime.localeCompare(b.startTime)),
     [events, day]
   )
 
@@ -153,15 +146,6 @@ export function TodayPage(): JSX.Element {
     setDraft('')
   }
 
-  const startSession = (task: Task): void => {
-    session.configure({
-      project: projects.find((p) => p.id === task.projectId),
-      task,
-      minutes: Math.max(5, taskDuration(task, settings))
-    })
-    void session.start()
-  }
-
   const openAgenda = (): void => {
     setDay(day)
     navigate('/agenda')
@@ -180,12 +164,6 @@ export function TodayPage(): JSX.Element {
               <p className="mt-1 text-sm text-muted-foreground">{summary.join(' · ')}</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setSearchOpen(true)}>
-                <Search className="h-4 w-4" /> Buscar
-                <kbd className="ml-1 rounded border border-border px-1 text-[10px] text-muted-foreground">
-                  Ctrl K
-                </kbd>
-              </Button>
               <Button variant="secondary" onClick={openAgenda}>
                 <CalendarDays className="h-4 w-4" /> Agenda
               </Button>
@@ -197,11 +175,12 @@ export function TodayPage(): JSX.Element {
             </div>
           </div>
 
-          <NextDelivery />
+          <NextDelivery next={next} />
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+          <div className="grid gap-4 items-start lg:grid-cols-[1fr_20rem]">
             <div className="space-y-4">
-              <DeliveriesList skipId={heroCardId} />
+              <DeliveriesList skipId={next?.card.id} />
+              <SpacesGrid />
 
               {/* Tasks: a block only when there are some; otherwise one line to add. */}
               {hasTasks ? (
@@ -216,12 +195,7 @@ export function TodayPage(): JSX.Element {
                       </div>
                       <AnimatePresence initial={false}>
                         {timed.map((task) => (
-                          <TaskRow
-                            key={task.id}
-                            task={task}
-                            onOpen={(t) => setOpenTaskId(t.id)}
-                            onStart={startSession}
-                          />
+                          <TaskRow key={task.id} task={task} onOpen={(t) => setOpenTaskId(t.id)} />
                         ))}
                       </AnimatePresence>
                     </Card>
@@ -245,12 +219,7 @@ export function TodayPage(): JSX.Element {
                     </div>
                     <AnimatePresence initial={false}>
                       {loose.map((task) => (
-                        <TaskRow
-                          key={task.id}
-                          task={task}
-                          onOpen={(t) => setOpenTaskId(t.id)}
-                          onStart={startSession}
-                        />
+                        <TaskRow key={task.id} task={task} onOpen={(t) => setOpenTaskId(t.id)} />
                       ))}
                     </AnimatePresence>
                     <QuickAdd draft={draft} setDraft={setDraft} onAdd={quickAdd} />
@@ -318,7 +287,12 @@ export function TodayPage(): JSX.Element {
                     </h3>
                   </div>
                   {done.map((task) => (
-                    <TaskRow key={task.id} task={task} onOpen={(t) => setOpenTaskId(t.id)} compact />
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      onOpen={(t) => setOpenTaskId(t.id)}
+                      compact
+                    />
                   ))}
                 </Card>
               )}
@@ -326,7 +300,7 @@ export function TodayPage(): JSX.Element {
 
             {/* Right column */}
             <div className="space-y-4">
-              <ProductionPulse />
+              <RecentNotes />
 
               {hasTasks && settings.showCapacityOnToday && <CapacityBar capacity={capacity} />}
 
@@ -358,7 +332,7 @@ export function TodayPage(): JSX.Element {
 
               {goal && goalStats && (
                 <button
-                  onClick={() => navigate('/agenda')}
+                  onClick={() => navigate('/habitos')}
                   className="no-drag block w-full rounded-2xl border border-border/70 bg-surface/50 p-4 text-left transition-colors hover:bg-surface-hover"
                 >
                   <div className="mb-2 flex items-center gap-2">
@@ -369,7 +343,10 @@ export function TodayPage(): JSX.Element {
                   <div className="mb-2 flex items-center gap-2">
                     <span
                       className="flex h-6 w-6 items-center justify-center rounded-md"
-                      style={{ background: `hsl(${goal.color} / 0.15)`, color: `hsl(${goal.color})` }}
+                      style={{
+                        background: `hsl(${goal.color} / 0.15)`,
+                        color: `hsl(${goal.color})`
+                      }}
                     >
                       <DynamicIcon name={goal.icon} className="h-3.5 w-3.5" />
                     </span>
@@ -383,16 +360,12 @@ export function TodayPage(): JSX.Element {
               )}
 
               {settings.showFinanceOnToday && <HomeFinanceCard />}
-
-              {settings.showTimerOnToday && <TimerPanel />}
             </div>
           </div>
         </div>
       </div>
 
-      {openTaskId && (
-        <TaskDetailDialog taskId={openTaskId} onClose={() => setOpenTaskId(null)} />
-      )}
+      {openTaskId && <TaskDetailDialog taskId={openTaskId} onClose={() => setOpenTaskId(null)} />}
     </div>
   )
 }

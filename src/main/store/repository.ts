@@ -4,16 +4,13 @@ import type {
   AppData,
   Board,
   BoardCard,
-  Idea,
   BrainNote,
   BrainTopic,
-  Project,
-  Session,
   Settings,
-  Stats,
-  Task
+  Task,
+  TrashedNote
 } from '../../shared/types'
-import { XP_PER_LEVEL } from '../../shared/types'
+import { TRASH_DAYS } from '../../shared/types'
 import type {
   BudgetPlan,
   FinanceEntity,
@@ -23,7 +20,6 @@ import type {
 import { DEFAULT_FINANCE_SETTINGS, SEED_CATEGORIES, emptyFinanceData } from '../../shared/finance'
 import type { PlannerEntity, PlannerEntityMap, PlannerSettings } from '../../shared/planner'
 import { DEFAULT_PLANNER_SETTINGS } from '../../shared/planner'
-import { emptyFlow } from '../../shared/flow'
 import { noteFromText } from '../../shared/brain'
 
 /** The steps a video actually goes through — offered as one-click chips. */
@@ -39,138 +35,26 @@ function withDefaultSteps(card: BoardCard): BoardCard {
     checklist: DEFAULT_STEP_PRESETS.map((label) => ({ id: randomUUID(), label, done: false }))
   }
 }
-const today = (): string => new Date().toISOString().slice(0, 10)
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   accentColor: '250 82% 68%',
   fontSans: 'Inter',
-  timerFormat: 'mm:ss',
-  defaultDurationMinutes: 45,
-  defaultSound: 'none',
-  masterVolume: 0.6,
   minimizeToTray: true,
-  launchOnStartup: false,
   quickCaptureShortcut: 'CommandOrControl+Shift+Space',
-  notificationsEnabled: true,
-  musicSources: [],
   cardTagPresets: [],
   cardStepPresets: [...DEFAULT_STEP_PRESETS],
   cardTagHidden: [],
-  cardStepHidden: [],
-  flow: emptyFlow(),
-  alwaysElevate: false
-}
-
-const DEFAULT_STATS: Stats = {
-  xp: 0,
-  level: 1,
-  streakDays: 0,
-  longestStreakDays: 0,
-  totalFocusedSeconds: 0,
-  totalSessions: 0,
-  longestSessionSeconds: 0,
-  days: [],
-  achievements: [
-    {
-      id: 'first-session',
-      title: 'Primeiro Foco',
-      description: 'Complete sua primeira sessão',
-      icon: 'Sparkles'
-    },
-    { id: 'hours-10', title: '10 Horas', description: 'Acumule 10 horas de foco', icon: 'Flame' },
-    { id: 'hours-50', title: '50 Horas', description: 'Acumule 50 horas de foco', icon: 'Zap' },
-    {
-      id: 'hours-100',
-      title: '100 Horas',
-      description: 'Acumule 100 horas de foco',
-      icon: 'Trophy'
-    },
-    {
-      id: 'streak-7',
-      title: 'Semana de Ferro',
-      description: '7 dias consecutivos',
-      icon: 'Calendar'
-    },
-    {
-      id: 'streak-30',
-      title: 'Mês Impecável',
-      description: '30 dias consecutivos',
-      icon: 'CalendarCheck'
-    },
-    {
-      id: 'streak-100',
-      title: 'Lenda do Foco',
-      description: '100 dias consecutivos',
-      icon: 'Crown'
-    }
-  ]
-}
-
-function seedProjects(): { projects: Project[]; tasks: Task[] } {
-  const projectId = randomUUID()
-  const project: Project = {
-    id: projectId,
-    name: 'Dopanimes',
-    icon: 'Clapperboard',
-    color: '270 80% 66%',
-    description: 'Edição de episódios do canal.',
-    defaultDurationMinutes: 45,
-    defaultSound: 'lofi',
-    flow: {
-      launchApps: [],
-      closeApps: [
-        { id: randomUUID(), name: 'Discord', path: 'Discord.exe' },
-        { id: randomUUID(), name: 'Steam', path: 'steam.exe' }
-      ],
-      openResources: [],
-      blockSites: ['youtube.com', 'reddit.com', 'x.com', 'twitter.com', 'instagram.com'],
-      allowSites: ['docs.google.com'],
-      doNotDisturb: true,
-      ultraFocus: true
-    },
-    createdAt: now(),
-    updatedAt: now(),
-    archived: false,
-    order: 0
-  }
-  const task: Task = {
-    id: randomUUID(),
-    projectId,
-    title: 'Editar Episódio 05',
-    description: 'Corte, áudio, color e exportação do episódio 05.',
-    checklist: [
-      { id: randomUUID(), label: 'Cortar vídeo', done: false },
-      { id: randomUUID(), label: 'Organizar mídia', done: false },
-      { id: randomUUID(), label: 'Ajustar áudio', done: false },
-      { id: randomUUID(), label: 'Zoom', done: false },
-      { id: randomUUID(), label: 'Legendas', done: false },
-      { id: randomUUID(), label: 'Color', done: false },
-      { id: randomUUID(), label: 'Exportar', done: false },
-      { id: randomUUID(), label: 'Upload', done: false }
-    ],
-    priority: 'high',
-    status: 'todo',
-    estimatedMinutes: 180,
-    actualMinutes: 0,
-    tags: ['edição', 'vídeo'],
-    createdAt: now(),
-    updatedAt: now(),
-    order: 0
-  }
-  return { projects: [project], tasks: [task] }
+  cardStepHidden: []
 }
 
 function defaultData(): AppData {
-  const seed = seedProjects()
   return {
-    projects: seed.projects,
-    tasks: seed.tasks,
+    projects: [],
+    tasks: [],
     ideas: [],
     boards: [],
     cards: [],
-    sessions: [],
-    stats: DEFAULT_STATS,
     settings: DEFAULT_SETTINGS,
     finance: emptyFinanceData(),
     events: [],
@@ -178,7 +62,8 @@ function defaultData(): AppData {
     plannerGoals: [],
     planner: { ...DEFAULT_PLANNER_SETTINGS },
     brainNotes: [],
-    brainTopics: []
+    brainTopics: [],
+    brainTrash: []
   }
 }
 
@@ -205,29 +90,9 @@ export class Repository {
     if (!data.settings) {
       data.settings = DEFAULT_SETTINGS
       changed = true
-    } else if (!Array.isArray(data.settings.musicSources)) {
-      data.settings.musicSources = DEFAULT_SETTINGS.musicSources
-      changed = true
-    } else if (data.settings.musicSources.some((s) => s.id === 'seed-lofi-girl')) {
-      // The old seed pointed at a live stream that has since ended.
-      data.settings.musicSources = data.settings.musicSources.filter(
-        (s) => s.id !== 'seed-lofi-girl'
-      )
-      changed = true
     }
     if (data.settings && !Array.isArray(data.settings.cardTagPresets)) {
       data.settings.cardTagPresets = []
-      changed = true
-    }
-    /*
-      Free anyone stuck in the auto-elevation loop.
-
-      With this on, launching quit the app instantly and relaunched it through
-      UAC. Declining the prompt meant the app never opened at all. The startup
-      auto-elevation is gone, and so is the flag that drove it.
-    */
-    if (data.settings && data.settings.alwaysElevate) {
-      data.settings.alwaysElevate = false
       changed = true
     }
     if (data.settings && !Array.isArray(data.settings.cardStepPresets)) {
@@ -242,20 +107,7 @@ export class Repository {
       data.settings.cardStepHidden = []
       changed = true
     }
-    // Flow used to exist only inside projects, so a session without one did
-    // nothing. Backfill the global config every launch until it's there.
-    if (data.settings && !data.settings.flow) {
-      data.settings.flow = emptyFlow()
-      changed = true
-    }
-    if (!data.stats) {
-      data.stats = DEFAULT_STATS
-      changed = true
-    } else if (!data.stats.achievements?.length) {
-      data.stats.achievements = DEFAULT_STATS.achievements
-      changed = true
-    }
-    for (const key of ['projects', 'tasks', 'ideas', 'boards', 'cards', 'sessions'] as const) {
+    for (const key of ['projects', 'tasks', 'ideas', 'boards', 'cards'] as const) {
       if (!Array.isArray(data[key])) {
         ;(data[key] as unknown[]) = []
         changed = true
@@ -272,7 +124,7 @@ export class Repository {
         changed = true
       }
     }
-    // Finance HUB arrived after the first releases — backfill the whole branch.
+    // Finance arrived after the first releases — backfill the whole branch.
     if (!data.finance) {
       data.finance = emptyFinanceData()
       changed = true
@@ -308,19 +160,65 @@ export class Repository {
         }
       }
     }
-    // Focus Planner.
-    for (const key of ['events', 'habits', 'plannerGoals', 'brainNotes', 'brainTopics'] as const) {
+    // Planner.
+    for (const key of [
+      'events',
+      'habits',
+      'plannerGoals',
+      'brainNotes',
+      'brainTopics',
+      'brainTrash'
+    ] as const) {
       if (!Array.isArray(data[key])) {
         ;(data[key] as unknown[]) = []
         changed = true
       }
     }
-    // The Brain took over from the old ideas list: each idea comes into its
+    // Notes took over from the old ideas list: each idea comes into the
     // inbox once. The ideas themselves are left where they were.
-    const brought = new Set(data.brainNotes.map((n) => n.fromIdeaId).filter(Boolean))
+    const brought = new Set(
+      [...data.brainNotes, ...data.brainTrash].map((n) => n.fromIdeaId).filter(Boolean)
+    )
     for (const idea of data.ideas) {
       if (idea.archived || brought.has(idea.id) || !idea.content.trim()) continue
       data.brainNotes.push(noteFromText(idea.content, idea.createdAt, { fromIdeaId: idea.id }))
+      changed = true
+    }
+    // A note that became a card has done its job. New ones go to the trash as
+    // they turn; these did before that existed.
+    const cardIds = new Set(data.cards.map((c) => c.id))
+    const became = data.brainNotes.filter((n) => n.cardId && cardIds.has(n.cardId))
+    if (became.length > 0) {
+      const gone = new Set(became.map((n) => n.id))
+      data.brainTrash.push(...became.map((n) => ({ ...n, trashedAt: now() })))
+      data.brainNotes = data.brainNotes
+        .filter((n) => !gone.has(n.id))
+        .map((n) => (n.parentId && gone.has(n.parentId) ? { ...n, parentId: undefined } : n))
+      changed = true
+    }
+    // The trash empties itself.
+    const limit = Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000
+    const kept = data.brainTrash.filter((n) => new Date(n.trashedAt).getTime() > limit)
+    if (kept.length !== data.brainTrash.length) {
+      data.brainTrash = kept
+      changed = true
+    }
+    /*
+      Money used to point at a project. Projects gave way to spaces, one per
+      board, so the link moves to the board the project was tied to.
+      With no such board it stays as it was: nothing shows it, nothing is lost.
+    */
+    const spaceOf = new Map(
+      data.boards.flatMap((b) => (b.projectId ? [[b.projectId, b.id] as const] : []))
+    )
+    for (const row of [...data.finance.transactions, ...data.finance.goals] as {
+      projectId?: string
+      boardId?: string
+    }[]) {
+      const space = row.projectId && spaceOf.get(row.projectId)
+      if (!space) continue
+      row.boardId ??= space
+      delete row.projectId
       changed = true
     }
     const planner = { ...DEFAULT_PLANNER_SETTINGS, ...(data.planner ?? {}) }
@@ -332,6 +230,13 @@ export class Repository {
     }
     if (JSON.stringify(planner) !== JSON.stringify(data.planner)) {
       data.planner = planner
+      changed = true
+    }
+    // Hours of focus were counted by the timer, which is gone. Those goals
+    // go on, counted by hand.
+    for (const goal of data.plannerGoals) {
+      if ((goal.metric as string) !== 'hours') continue
+      goal.metric = 'manual'
       changed = true
     }
     for (const habit of data.habits) {
@@ -383,7 +288,7 @@ export class Repository {
     if (changed) this.store.set('data', data)
   }
 
-  // ---- Focus Planner ----
+  // ---- Planner ----
 
   savePlanner<K extends PlannerEntity>(entity: K, items: PlannerEntityMap[K][]): AppData {
     const data = this.getAll()
@@ -416,7 +321,7 @@ export class Repository {
     return this.setAll(data)
   }
 
-  // ---- Finance HUB ----
+  // ---- Finance ----
 
   /**
    * Upsert into any finance collection. One generic path keeps the IPC surface
@@ -537,8 +442,15 @@ export class Repository {
     return data
   }
 
+  /**
+   * Swap the whole document — an import, or a backup brought back. It may
+   * come from an older version, so it goes through the same upgrade a file
+   * gets at startup; without it, lists that version lacked broke the screen.
+   */
   replaceAll(data: AppData): AppData {
-    return this.setAll(data)
+    this.setAll(data)
+    this.migrate()
+    return this.getAll()
   }
 
   /**
@@ -550,38 +462,6 @@ export class Repository {
   apply(change: (data: AppData) => boolean | void): AppData | null {
     const data = this.getAll()
     if (change(data) === false) return null
-    return this.setAll(data)
-  }
-
-  saveProject(project: Project): AppData {
-    const data = this.getAll()
-    const idx = data.projects.findIndex((p) => p.id === project.id)
-    project.updatedAt = now()
-    if (idx >= 0) data.projects[idx] = project
-    else data.projects.push({ ...project, order: data.projects.length })
-    return this.setAll(data)
-  }
-
-  deleteProject(id: string): AppData {
-    const data = this.getAll()
-    data.projects = data.projects.filter((p) => p.id !== id)
-    const orphanTasks = new Set(data.tasks.filter((t) => t.projectId === id).map((t) => t.id))
-    data.tasks = data.tasks.filter((t) => t.projectId !== id)
-    // Boards survive a deleted project — they just lose the link, and any card
-    // that pointed at one of the removed tasks becomes a plain card again.
-    data.boards = data.boards.map((b) =>
-      b.projectId === id ? { ...b, projectId: undefined, updatedAt: now() } : b
-    )
-    data.cards = data.cards.map((c) =>
-      c.taskId && orphanTasks.has(c.taskId) ? { ...c, taskId: undefined, updatedAt: now() } : c
-    )
-    // Money already spent stays on the books — it just stops being attributed.
-    data.finance.transactions = data.finance.transactions.map((t) =>
-      t.projectId === id ? { ...t, projectId: undefined } : t
-    )
-    data.finance.goals = data.finance.goals.map((g) =>
-      g.projectId === id ? { ...g, projectId: undefined } : g
-    )
     return this.setAll(data)
   }
 
@@ -633,6 +513,10 @@ export class Repository {
     // real work, often already timed and counted towards goals.
     const dropped = new Set(data.cards.filter((c) => c.boardId === id).map((c) => c.id))
     data.cards = data.cards.filter((c) => c.boardId !== id)
+    // Pages were written by hand: they outlive the space, as loose notes.
+    data.brainNotes = data.brainNotes.map((n) =>
+      n.boardId === id ? { ...n, boardId: undefined, parentId: undefined } : n
+    )
     data.tasks = data.tasks.map((t) =>
       t.cardId && dropped.has(t.cardId) ? { ...t, cardId: undefined, updatedAt: now() } : t
     )
@@ -669,20 +553,6 @@ export class Repository {
     return this.setAll(data)
   }
 
-  saveIdea(idea: Idea): AppData {
-    const data = this.getAll()
-    const idx = data.ideas.findIndex((i) => i.id === idea.id)
-    if (idx >= 0) data.ideas[idx] = idea
-    else data.ideas.unshift(idea)
-    return this.setAll(data)
-  }
-
-  deleteIdea(id: string): AppData {
-    const data = this.getAll()
-    data.ideas = data.ideas.filter((i) => i.id !== id)
-    return this.setAll(data)
-  }
-
   /**
    * Upsert notes as given. The screen stamps updatedAt on a real edit; an
    * import keeps the dates of what it brought in, so the list order holds.
@@ -690,14 +560,71 @@ export class Repository {
   saveBrainNotes(notes: BrainNote[]): AppData {
     const data = this.getAll()
     const byId = new Map(data.brainNotes.map((n) => [n.id, n]))
-    for (const note of notes) byId.set(note.id, note)
+    // An autosave can arrive just after its note went to the trash; writing it
+    // would bring the note back beside its own trashed copy.
+    const trashed = new Set(data.brainTrash.map((n) => n.id))
+    for (const note of notes) if (!trashed.has(note.id)) byId.set(note.id, note)
     data.brainNotes = Array.from(byId.values())
     return this.setAll(data)
   }
 
-  deleteBrainNote(id: string): AppData {
+  /**
+   * Move a note to the trash. The pages under it go along — unless it is
+   * leaving because it became a card: then they move up to where it was.
+   */
+  trashBrainNote(id: string, becameCard?: string): AppData {
     const data = this.getAll()
-    data.brainNotes = data.brainNotes.filter((n) => n.id !== id)
+    const root = data.brainNotes.find((n) => n.id === id)
+    if (!root) return data
+
+    const gone = new Set([id])
+    if (!becameCard) {
+      // Pages can nest: keep going until a pass finds nothing new.
+      for (let before = 0; before !== gone.size;) {
+        before = gone.size
+        for (const n of data.brainNotes) if (n.parentId && gone.has(n.parentId)) gone.add(n.id)
+      }
+    }
+    const trashedAt = now()
+    const trashed: TrashedNote[] = data.brainNotes
+      .filter((n) => gone.has(n.id))
+      .map((n) => ({
+        ...n,
+        trashedAt,
+        ...(n.id === id ? { cardId: becameCard } : { trashedWith: id })
+      }))
+    data.brainTrash = [...trashed, ...data.brainTrash]
+    data.brainNotes = data.brainNotes
+      .filter((n) => !gone.has(n.id))
+      .map((n) => (n.parentId === id ? { ...n, parentId: root.parentId } : n))
+    return this.setAll(data)
+  }
+
+  /** Bring a note back, with the pages that went to the trash along with it. */
+  restoreBrainNote(id: string): AppData {
+    const data = this.getAll()
+    const back = data.brainTrash.filter((n) => n.id === id || n.trashedWith === id)
+    if (back.length === 0) return data
+    const ids = new Set(back.map((n) => n.id))
+    const boards = new Set(data.boards.map((b) => b.id))
+    const alive = new Set([...data.brainNotes.map((n) => n.id), ...ids])
+    data.brainTrash = data.brainTrash.filter((n) => !ids.has(n.id))
+    data.brainNotes = [
+      ...data.brainNotes,
+      ...back.map(({ trashedAt: _at, trashedWith: _with, cardId: _card, ...note }) => ({
+        ...note,
+        // Its space or its parent page may be gone by now.
+        boardId: note.boardId && boards.has(note.boardId) ? note.boardId : undefined,
+        parentId: note.parentId && alive.has(note.parentId) ? note.parentId : undefined
+      }))
+    ]
+    return this.setAll(data)
+  }
+
+  /** Delete one trashed note for good (and what went with it), or all of them. */
+  purgeBrainTrash(id?: string): AppData {
+    const data = this.getAll()
+    data.brainTrash = id ? data.brainTrash.filter((n) => n.id !== id && n.trashedWith !== id) : []
     return this.setAll(data)
   }
 
@@ -713,71 +640,9 @@ export class Repository {
     return this.setAll(data)
   }
 
-  saveStats(stats: Stats): AppData {
-    const data = this.getAll()
-    data.stats = stats
-    return this.setAll(data)
-  }
-
   saveSettings(settings: Settings): AppData {
     const data = this.getAll()
     data.settings = settings
     return this.setAll(data)
-  }
-
-  /**
-   * Record a finished session and update aggregate stats, XP, level, streak,
-   * daily heatmap buckets and achievement unlocks in one pass.
-   */
-  recordSession(session: Session): AppData {
-    const data = this.getAll()
-    data.sessions.unshift(session)
-
-    const stats = data.stats
-    stats.totalSessions += 1
-    stats.totalFocusedSeconds += session.focusedSeconds
-    stats.longestSessionSeconds = Math.max(stats.longestSessionSeconds, session.focusedSeconds)
-
-    // XP: 1 xp per focused minute, +50 bonus if the full session completed.
-    const gainedXp = Math.round(session.focusedSeconds / 60) + (session.completed ? 50 : 0)
-    stats.xp += gainedXp
-    stats.level = Math.max(1, Math.floor(stats.xp / XP_PER_LEVEL) + 1)
-
-    // Daily heatmap bucket.
-    const day = session.startedAt.slice(0, 10)
-    const bucket = stats.days.find((d) => d.date === day)
-    if (bucket) {
-      bucket.focusedSeconds += session.focusedSeconds
-      bucket.sessions += 1
-    } else {
-      stats.days.push({ date: day, focusedSeconds: session.focusedSeconds, sessions: 1 })
-    }
-
-    // Streak.
-    const t = today()
-    if (stats.lastActiveDate !== t) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
-      stats.streakDays = stats.lastActiveDate === yesterday ? stats.streakDays + 1 : 1
-      stats.lastActiveDate = t
-      stats.longestStreakDays = Math.max(stats.longestStreakDays, stats.streakDays)
-    }
-
-    this.unlockAchievements(stats)
-    return this.setAll(data)
-  }
-
-  private unlockAchievements(stats: Stats): void {
-    const hours = stats.totalFocusedSeconds / 3600
-    const unlock = (id: string, cond: boolean): void => {
-      const a = stats.achievements.find((x) => x.id === id)
-      if (a && !a.unlockedAt && cond) a.unlockedAt = now()
-    }
-    unlock('first-session', stats.totalSessions >= 1)
-    unlock('hours-10', hours >= 10)
-    unlock('hours-50', hours >= 50)
-    unlock('hours-100', hours >= 100)
-    unlock('streak-7', stats.streakDays >= 7)
-    unlock('streak-30', stats.streakDays >= 30)
-    unlock('streak-100', stats.streakDays >= 100)
   }
 }

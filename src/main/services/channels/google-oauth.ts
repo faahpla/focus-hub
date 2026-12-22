@@ -23,7 +23,7 @@ const b64url = (buf: Buffer): string =>
   buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 
 const PAGE = (title: string, text: string): string =>
-  `<!doctype html><meta charset="utf-8"><title>Focus HUB</title>` +
+  `<!doctype html><meta charset="utf-8"><title>Shikai</title>` +
   `<body style="font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0">` +
   `<div style="text-align:center"><h2 style="margin:0 0 8px">${title}</h2>` +
   `<p style="color:#999;margin:0">${text}</p></div></body>`
@@ -67,12 +67,12 @@ export async function googleSignIn(
         const error = url.searchParams.get('error')
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         if (url.searchParams.get('state') !== state) {
-          res.end(PAGE('Algo deu errado', 'Feche esta aba e tente de novo pelo Focus HUB.'))
+          res.end(PAGE('Algo deu errado', 'Feche esta aba e tente de novo pelo Shikai.'))
           return
         }
         clearTimeout(timer)
         if (got) {
-          res.end(PAGE('Conta conectada', 'Pode fechar esta aba e voltar ao Focus HUB.'))
+          res.end(PAGE('Conta conectada', 'Pode fechar esta aba e voltar ao Shikai.'))
           resolve(got)
         } else {
           res.end(PAGE('Conexão cancelada', 'Nada foi conectado. Pode fechar esta aba.'))

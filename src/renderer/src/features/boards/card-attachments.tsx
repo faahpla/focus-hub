@@ -49,9 +49,7 @@ function useReportAttach(shared: boolean): (res: AttachResult) => void {
   return (res) => {
     if (res.ok) {
       pushToast({
-        title: shared
-          ? `${res.count} arquivo(s) enviado(s)`
-          : `${res.count} arquivo(s) anexado(s)`,
+        title: shared ? `${res.count} arquivo(s) enviado(s)` : `${res.count} arquivo(s) anexado(s)`,
         lines: shared ? ['Ficam na nuvem por 2 dias e depois somem sozinhos.'] : undefined,
         variant: 'success'
       })
@@ -218,7 +216,7 @@ export function CardAttachments({ card, board }: { card: BoardCard; board: Board
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         Arraste arquivos para cá, ou use Anexar.
         {shared &&
-          ' Neste quadro compartilhado eles sobem para a nuvem e somem 2 dias depois; baixados, vão para Downloads › Focus HUB.'}
+          ' Neste quadro compartilhado eles sobem para a nuvem e somem 2 dias depois; baixados, vão para Downloads › Shikai.'}
       </p>
     </div>
   )

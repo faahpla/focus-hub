@@ -14,7 +14,7 @@ export type FinanceTab =
   | 'reports'
 
 /**
- * View state for the Finance HUB — which tab is open, which month is being
+ * View state for Finance — which tab is open, which month is being
  * looked at, whether the PIN has been entered this run. Deliberately separate
  * from the document store: none of it belongs on disk.
  */

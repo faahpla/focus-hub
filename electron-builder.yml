@@ -1,5 +1,5 @@
 appId: com.faah.focushub
-productName: Focus HUB
+productName: Shikai
 copyright: Copyright © 2026 FAAH
 directories:
   buildResources: build
@@ -11,19 +11,22 @@ files:
   - '!release/**'
   - '!build/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,CLAUDE.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml,package-lock.json}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,tailwind.config.js,postcss.config.js}'
-  - '!{start-app.bat,start-dev.bat,build-installer.bat,electron-builder.yml}'
+  - '!{start-dev.bat,build-installer.bat,electron-builder.yml}'
 asarUnpack:
   - resources/**
 win:
   icon: build/icon.ico
+  # The .exe keeps the app's first name: pins on the taskbar point at it, and an
+  # update looks for the running copy by it. Windows shows productName anyway.
+  executableName: Focus HUB
   target:
     - target: nsis
       arch:
         - x64
-  artifactName: Focus-HUB-${version}-setup.${ext}
+  artifactName: Shikai-${version}-setup.${ext}
 nsis:
   oneClick: false
   perMachine: false
@@ -31,7 +34,7 @@ nsis:
   deleteAppDataOnUninstall: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Focus HUB
+  shortcutName: Shikai
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico

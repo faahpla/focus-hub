@@ -1,5 +1,5 @@
-import type { Board, BoardCard, BrainNote, BrainTopic } from '@shared/types'
-import { toEditorHtml, toPlainText } from '@/lib/rich-text'
+import type { BoardCard, BrainNote } from '@shared/types'
+import { toPlainText } from '@/lib/rich-text'
 import { searchable } from '@/features/boards/card-flow'
 
 /**
@@ -28,12 +28,15 @@ export function linksIn(body: string): string[] {
   return out
 }
 
-/** Notes by their title key, for resolving links. */
-export function notesByTitle(notes: BrainNote[]): Map<string, BrainNote> {
-  const map = new Map<string, BrainNote>()
-  for (const note of notes) {
-    const key = titleKey(note.title)
-    if (key && !map.has(key)) map.set(key, note)
+/**
+ * Notes — or cards — by their title key, for resolving links. A link looks
+ * among the notes first; when a note became a card, its links find the card.
+ */
+export function byTitleKey<T extends BrainNote | BoardCard>(items: T[]): Map<string, T> {
+  const map = new Map<string, T>()
+  for (const item of items) {
+    const key = titleKey(item.title)
+    if (key && !map.has(key)) map.set(key, item)
   }
   return map
 }
@@ -77,83 +80,4 @@ export function noteMatches(note: BrainNote, query: string): boolean {
   if (terms.length === 0) return true
   const hay = searchable(`${note.title}\n${toPlainText(note.body)}`)
   return terms.every((t) => hay.includes(t))
-}
-
-// ---------------------------------------------------------------------------
-// Bringing a board in
-// ---------------------------------------------------------------------------
-
-/** One part of a card that becomes a section of the note. */
-function section(label: string, value: string | undefined): string {
-  if (!value || !toPlainText(value).trim()) return ''
-  return `<h2>${label}</h2>${toEditorHtml(value)}`
-}
-
-/**
- * A board's cards as notes: the title stays the title, the script is the
- * body, and every other filled field comes along as a section under its own
- * heading — nothing on the card is left behind. The card's column and its
- * tags become topics. Cards already brought in are skipped, so running it
- * again only adds what is new.
- */
-export function notesFromBoard(
-  board: Board,
-  cards: BoardCard[],
-  notes: BrainNote[],
-  topics: BrainTopic[]
-): { notes: BrainNote[]; topics: BrainTopic[] } {
-  const done = new Set(notes.map((n) => n.fromCardId).filter(Boolean))
-  const nextTopics = [...topics]
-  const topicFor = (name: string, color: string): string => {
-    const key = titleKey(name)
-    const found = nextTopics.find((t) => titleKey(t.name) === key)
-    if (found) return found.id
-    const created: BrainTopic = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      color,
-      order: nextTopics.length
-    }
-    nextTopics.push(created)
-    return created.id
-  }
-
-  const columns = [...board.columns].sort((a, b) => a.order - b.order)
-  // Topics in the board's column order, before any card is read.
-  for (const col of columns) topicFor(col.name, col.color)
-
-  const created: BrainNote[] = []
-  for (const card of cards) {
-    if (card.boardId !== board.id || done.has(card.id)) continue
-    const column = columns.find((c) => c.id === card.columnId)
-    const ids = new Set<string>()
-    if (column) ids.add(topicFor(column.name, column.color))
-    for (const tag of card.tags ?? []) ids.add(topicFor(tag, column?.color ?? board.color))
-
-    const steps = (card.checklist ?? []).map((s) => `${s.done ? '✓' : '○'} ${s.label}`).join('\n')
-    const assets = (card.assets ?? []).map((a) => a.value).join('\n')
-    const extras = [
-      section('Resumo', card.summary),
-      section('B-roll', card.bRoll),
-      section('TikTok', card.publishTitle),
-      section('YouTube', card.description),
-      section('Comentário fixado', card.pinnedComment),
-      section('Hashtags', card.hashtags),
-      section('Assets', assets),
-      section('Etapas', steps)
-    ].join('')
-    // A script alone stays as it was; with sections, everything goes to HTML.
-    const body = extras ? `${toEditorHtml(card.notes ?? '')}${extras}` : (card.notes ?? '')
-
-    created.push({
-      id: crypto.randomUUID(),
-      title: card.title.trim() || 'Sem título',
-      body,
-      topics: [...ids],
-      fromCardId: card.id,
-      createdAt: card.createdAt,
-      updatedAt: card.updatedAt
-    })
-  }
-  return { notes: created, topics: nextTopics }
 }

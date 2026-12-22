@@ -37,7 +37,7 @@ interface SelectProps<T extends string> {
  *
  * The native <select> renders an OS-drawn popup that ignores the theme, which
  * stands out badly in a dark window — this is the same dropdown the rest of
- * Focus HUB uses, wrapped in a form-field shape.
+ * Shikai uses, wrapped in a form-field shape.
  */
 export function Select<T extends string>({
   value,
@@ -66,7 +66,10 @@ export function Select<T extends string>({
         >
           {selected?.adornment}
           <span
-            className={cn('min-w-0 flex-1 truncate text-left', !selected && 'text-muted-foreground/70')}
+            className={cn(
+              'min-w-0 flex-1 truncate text-left',
+              !selected && 'text-muted-foreground/70'
+            )}
           >
             {selected?.label ?? placeholder}
           </span>
@@ -93,7 +96,9 @@ export function Select<T extends string>({
               {option.adornment}
               <span className="truncate">{option.label}</span>
               {option.hint && (
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">{option.hint}</span>
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                  {option.hint}
+                </span>
               )}
             </span>
           </DropdownMenuItem>

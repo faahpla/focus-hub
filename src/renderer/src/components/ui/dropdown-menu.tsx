@@ -9,7 +9,7 @@ export const DropdownMenuTrigger = DropdownPrimitive.Trigger
 export const DropdownMenuContent = forwardRef<
   React.ElementRef<typeof DropdownPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Content>
->(({ className, sideOffset = 6, ...props }, ref) => (
+>(({ className, sideOffset = 6, onCloseAutoFocus, ...props }, ref) => (
   <DropdownPrimitive.Portal>
     <DropdownPrimitive.Content
       ref={ref}
@@ -18,6 +18,13 @@ export const DropdownMenuContent = forwardRef<
         'z-50 min-w-[13rem] overflow-hidden rounded-xl border border-border bg-surface-elevated p-1.5 shadow-elevated data-[state=open]:animate-scale-in scrollbar-thin',
         className
       )}
+      onCloseAutoFocus={(e) => {
+        onCloseAutoFocus?.(e)
+        // Closing hands the focus back to the button — unless picking an item
+        // opened something that already has it, like a dialog's name field.
+        const holder = document.activeElement
+        if (holder && holder !== document.body) e.preventDefault()
+      }}
       {...props}
     />
   </DropdownPrimitive.Portal>
@@ -42,10 +49,7 @@ export const DropdownMenuItem = forwardRef<
 ))
 DropdownMenuItem.displayName = 'DropdownMenuItem'
 
-export function DropdownMenuLabel({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function DropdownMenuLabel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn('px-2.5 py-1.5 text-xs font-medium text-muted-foreground', className)}

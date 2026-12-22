@@ -22,7 +22,10 @@ export function Toaster(): JSX.Element {
   const dismiss = useToastStore((s) => s.dismiss)
 
   return (
-    <div data-toasts className="pointer-events-none absolute right-4 top-12 z-[120] flex w-80 flex-col gap-2">
+    <div
+      data-toasts
+      className="pointer-events-none absolute bottom-4 right-4 z-[120] flex w-80 flex-col gap-2"
+    >
       <AnimatePresence>
         {toasts.map((t) => {
           const Icon = ICONS[t.variant]
@@ -60,7 +63,10 @@ export function Toaster(): JSX.Element {
                   {t.lines && t.lines.length > 0 && (
                     <ul className="mt-1.5 space-y-1">
                       {t.lines.map((line, i) => (
-                        <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <li
+                          key={i}
+                          className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                        >
                           <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-current opacity-50" />
                           {line}
                         </li>

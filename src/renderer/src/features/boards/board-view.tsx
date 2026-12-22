@@ -813,7 +813,7 @@ function CardBody({
                 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors',
                 finished
                   ? 'border-success bg-success text-white'
-                  : 'border-border opacity-0 hover:border-success/70 group-hover/card:opacity-100'
+                  : 'border-border hover:border-success/70 group-hover/card:border-muted-foreground/60'
               )}
               title={finished ? 'Marcar como não concluído' : 'Marcar como concluído'}
             >

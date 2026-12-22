@@ -1,5 +1,5 @@
 /**
- * Focus HUB — Domain types shared between the Electron main process and the
+ * Shikai — Domain types shared between the Electron main process and the
  * React renderer. This is the single source of truth for the data contract.
  */
 
@@ -10,15 +10,6 @@ import type { BoardShare } from './sync'
 export type ID = string
 
 export type ThemeName = 'dark' | 'oled' | 'graphite' | 'midnight'
-
-export type AmbientSound =
-  | 'none'
-  | 'rain'
-  | 'cafe'
-  | 'forest'
-  | 'white-noise'
-  | 'lofi'
-  | 'brown-noise'
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 
@@ -78,50 +69,17 @@ export interface Task {
   order: number
 }
 
-/** A program that Flow mode can launch or close (by executable name / path). */
-export interface FlowApp {
-  id: ID
-  name: string
-  /** Full path OR executable name (e.g. "Discord.exe"). */
-  path: string
-}
-
-/** A file or folder Flow mode opens when a session starts. */
-export interface FlowResource {
-  id: ID
-  label: string
-  path: string
-  kind: 'file' | 'folder' | 'url'
-}
-
-export interface FlowConfig {
-  /** Apps launched when the session starts. */
-  launchApps: FlowApp[]
-  /** Apps closed when the session starts. */
-  closeApps: FlowApp[]
-  /** Files / folders / urls opened when the session starts. */
-  openResources: FlowResource[]
-  /** Hostnames blocked during the session (e.g. "youtube.com"). */
-  blockSites: string[]
-  /** Only these urls are "allowed" — informational, opened on start. */
-  allowSites: string[]
-  /** Enable Windows Do-Not-Disturb / Focus Assist. */
-  doNotDisturb: boolean
-  /** Enter the minimal Ultra Focus screen automatically. */
-  ultraFocus: boolean
-}
-
+/**
+ * A project from before spaces. No screen edits these any more — each board
+ * is a space of its own — but older tasks still show the name of theirs, so
+ * the records stay where they were.
+ */
 export interface Project {
   id: ID
   name: string
   icon: string // lucide icon name or emoji
   color: string // hsl string or hex
   description?: string
-  defaultDurationMinutes: number
-  defaultSound: AmbientSound
-  /** Optional spending budget for this project, in cents (Finance HUB). */
-  budget?: number
-  flow: FlowConfig
   createdAt: string
   updatedAt: string
   archived: boolean
@@ -137,7 +95,8 @@ export interface Idea {
 }
 
 /**
- * A note in the Brain — an insight, a theory, a half-formed video idea.
+ * A note: an insight, a theory, a half-formed video idea — or a page of a
+ * space, like a channel's posting workflow.
  *
  * Notes link to each other by title, written `[[Título]]` anywhere in the
  * body, and the links are read from the text itself: nothing to keep in
@@ -154,7 +113,15 @@ export interface BrainNote {
   /** Captured on the fly and not looked at yet: shown in the inbox. */
   inbox?: boolean
   pinned?: boolean
-  /** The card this note turned into, once it became a video. */
+  /** An emoji shown before the title. */
+  icon?: string
+  /** The space (board) this note is a page of. Loose notes have none. */
+  boardId?: ID
+  /** The page this one sits under, in the same space. */
+  parentId?: ID
+  /** Its place among the pages beside it. */
+  order?: number
+  /** The card this note turned into. Only on notes in the trash. */
   cardId?: ID
   /** Where it was imported from, so an import never runs twice. */
   fromCardId?: ID
@@ -162,6 +129,16 @@ export interface BrainNote {
   createdAt: string
   updatedAt: string
 }
+
+/** A note in the trash. Gone for good TRASH_DAYS after `trashedAt`. */
+export interface TrashedNote extends BrainNote {
+  trashedAt: string
+  /** The page whose deletion brought it here; they come back together. */
+  trashedWith?: ID
+}
+
+/** How long the trash keeps a note. */
+export const TRASH_DAYS = 30
 
 /** A subject notes gather under — in practice, an anime. */
 export interface BrainTopic {
@@ -188,7 +165,8 @@ export interface BoardColumn {
 }
 
 /**
- * A Kanban board. Columns live inline (there are only a handful and they always
+ * A space — one channel or project — and its Kanban board. Its pages are
+ * notes pointing at it (BrainNote.boardId). Columns live inline (there are only a handful and they always
  * move with the board); cards are kept in a flat list so drag-and-drop between
  * columns is a single field update.
  */
@@ -198,7 +176,7 @@ export interface Board {
   icon: string // lucide icon name
   color: string // hsl string
   description?: string
-  /** Optional link to a project — gives cards a project to inherit. */
+  /** The project it was tied to before spaces. Kept, no longer used. */
   projectId?: ID
   columns: BoardColumn[]
   createdAt: string
@@ -340,69 +318,12 @@ export interface BoardCard {
   order: number
 }
 
-export type SessionState = 'idle' | 'running' | 'paused' | 'finished'
-
-export interface Session {
-  id: ID
-  projectId?: ID
-  taskId?: ID
-  /** Set when the session is focused on a board card instead of a task. */
-  cardId?: ID
-  taskTitle: string
-  plannedMinutes: number
-  focusedSeconds: number
-  startedAt: string
-  endedAt?: string
-  completed: boolean
-}
-
-export interface DayStat {
-  date: string // YYYY-MM-DD
-  focusedSeconds: number
-  sessions: number
-}
-
-export interface Achievement {
-  id: string
-  title: string
-  description: string
-  icon: string
-  unlockedAt?: string
-}
-
-export interface Stats {
-  xp: number
-  level: number
-  streakDays: number
-  longestStreakDays: number
-  lastActiveDate?: string
-  totalFocusedSeconds: number
-  totalSessions: number
-  longestSessionSeconds: number
-  days: DayStat[]
-  achievements: Achievement[]
-}
-
-/** A saved YouTube playlist / video / live stream used as music source. */
-export interface MusicSource {
-  id: ID
-  name: string
-  url: string
-}
-
 export interface Settings {
   theme: ThemeName
   accentColor: string
   fontSans: string
-  timerFormat: 'mm:ss' | 'hh:mm:ss'
-  defaultDurationMinutes: number
-  defaultSound: AmbientSound
-  masterVolume: number
   minimizeToTray: boolean
-  launchOnStartup: boolean
   quickCaptureShortcut: string
-  notificationsEnabled: boolean
-  musicSources: MusicSource[]
   /** One-click tags offered on every card, so recurring ones aren't retyped. */
   cardTagPresets: string[]
   /** One-click steps offered on every card, for a repeating production flow. */
@@ -419,21 +340,22 @@ export interface Settings {
    */
   boardOrder?: string[]
   /**
-   * Flow settings that apply to every session, with or without a project.
-   * A project's own Flow is layered on top of this one (see shared/flow.ts).
+   * Hábitos e metas in the sidebar even with none created. With some, the
+   * entry shows by itself.
    */
-  flow: FlowConfig
-  alwaysElevate: boolean
+  showHabits?: boolean
 }
 
+/**
+ * The whole document. Files written before 2.0 also carry the focus timer's
+ * `sessions` and `stats`; nothing reads them, and they are left in place.
+ */
 export interface AppData {
   projects: Project[]
   tasks: Task[]
   ideas: Idea[]
   boards: Board[]
   cards: BoardCard[]
-  sessions: Session[]
-  stats: Stats
   settings: Settings
   finance: FinanceData
   events: CalendarEvent[]
@@ -442,6 +364,8 @@ export interface AppData {
   planner: PlannerSettings
   brainNotes: BrainNote[]
   brainTopics: BrainTopic[]
+  /** Deleted notes, and the ones that became cards. */
+  brainTrash: TrashedNote[]
 }
 
 /** One automatic snapshot of the whole app document. */
@@ -452,7 +376,7 @@ export interface BackupInfo {
   boards: number
   cards: number
   tasks: number
-  ideas: number
+  notes: number
   transactions: number
 }
 
@@ -475,16 +399,3 @@ export interface UpdateStatus {
   percent?: number
   message?: string
 }
-
-/** Result returned by the main process after applying a Flow config. */
-export interface FlowApplyResult {
-  launched: string[]
-  closed: string[]
-  opened: string[]
-  blockedSites: string[]
-  doNotDisturb: boolean
-  warnings: string[]
-}
-
-export const DURATION_PRESETS = [25, 45, 60, 90] as const
-export const XP_PER_LEVEL = 1000

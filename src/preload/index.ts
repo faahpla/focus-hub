@@ -1,19 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { FocusHubApi } from '../shared/ipc'
-import type {
-  AppData,
-  Board,
-  BoardCard,
-  FlowConfig,
-  Idea,
-  Project,
-  Session,
-  Settings,
-  Stats,
-  Task,
-  UpdateStatus
-} from '../shared/types'
+import type { AppData, Board, BoardCard, Settings, Task, UpdateStatus } from '../shared/types'
 import type { BudgetPlan, FinanceEntity, FinanceSettings } from '../shared/finance'
 import type { PlannerEntity, PlannerSettings } from '../shared/planner'
 import type { SyncStatus } from '../shared/sync'
@@ -21,23 +9,20 @@ import type { ChannelsState } from '../shared/channels'
 
 const api: FocusHubApi = {
   getAllData: () => ipcRenderer.invoke(IPC.DATA_GET_ALL),
-  saveProject: (p: Project) => ipcRenderer.invoke(IPC.PROJECTS_SAVE, p),
-  deleteProject: (id: string) => ipcRenderer.invoke(IPC.PROJECTS_DELETE, id),
   saveTask: (t: Task) => ipcRenderer.invoke(IPC.TASKS_SAVE, t),
   saveTasks: (tasks: Task[]) => ipcRenderer.invoke(IPC.TASKS_SAVE_MANY, tasks),
   deleteTask: (id: string) => ipcRenderer.invoke(IPC.TASKS_DELETE, id),
-  saveIdea: (i: Idea) => ipcRenderer.invoke(IPC.IDEAS_SAVE, i),
-  deleteIdea: (id: string) => ipcRenderer.invoke(IPC.IDEAS_DELETE, id),
   saveBrainNotes: (notes) => ipcRenderer.invoke(IPC.BRAIN_SAVE_NOTES, notes),
-  deleteBrainNote: (id) => ipcRenderer.invoke(IPC.BRAIN_DELETE_NOTE, id),
+  trashBrainNote: (id) => ipcRenderer.invoke(IPC.BRAIN_TRASH_NOTE, id),
+  restoreBrainNote: (id) => ipcRenderer.invoke(IPC.BRAIN_RESTORE_NOTE, id),
+  purgeBrainTrash: (id) => ipcRenderer.invoke(IPC.BRAIN_PURGE_TRASH, id),
+  noteToCard: (noteId, card) => ipcRenderer.invoke(IPC.BRAIN_TO_CARD, noteId, card),
   saveBrainTopics: (topics) => ipcRenderer.invoke(IPC.BRAIN_SAVE_TOPICS, topics),
   saveBoard: (b: Board) => ipcRenderer.invoke(IPC.BOARDS_SAVE, b),
   deleteBoard: (id: string) => ipcRenderer.invoke(IPC.BOARDS_DELETE, id),
   saveCard: (c: BoardCard) => ipcRenderer.invoke(IPC.CARDS_SAVE, c),
   saveCards: (cards: BoardCard[]) => ipcRenderer.invoke(IPC.CARDS_SAVE_MANY, cards),
   deleteCard: (id: string) => ipcRenderer.invoke(IPC.CARDS_DELETE, id),
-  recordSession: (s: Session) => ipcRenderer.invoke(IPC.SESSIONS_RECORD, s),
-  saveStats: (s: Stats) => ipcRenderer.invoke(IPC.STATS_SAVE, s),
   saveSettings: (s: Settings) => ipcRenderer.invoke(IPC.SETTINGS_SAVE, s),
   exportBackup: () => ipcRenderer.invoke(IPC.BACKUP_EXPORT),
   importBackup: () => ipcRenderer.invoke(IPC.BACKUP_IMPORT),
@@ -60,12 +45,7 @@ const api: FocusHubApi = {
     ipcRenderer.invoke(IPC.PLANNER_DELETE, entity, id),
   savePlannerSettings: (s: PlannerSettings) => ipcRenderer.invoke(IPC.PLANNER_SETTINGS_SAVE, s),
 
-  applyFlow: (config: FlowConfig) => ipcRenderer.invoke(IPC.FLOW_APPLY, config),
-  releaseFlow: () => ipcRenderer.invoke(IPC.FLOW_RELEASE),
-  isElevated: () => ipcRenderer.invoke(IPC.FLOW_IS_ELEVATED),
   getAppInfo: () => ipcRenderer.invoke(IPC.APP_GET_INFO),
-  relaunchElevated: () => ipcRenderer.send(IPC.APP_RELAUNCH_ELEVATED),
-  relaunchNormal: () => ipcRenderer.send(IPC.APP_RELAUNCH_NORMAL),
 
   getUpdateStatus: () => ipcRenderer.invoke(IPC.UPDATE_GET_STATUS),
   checkForUpdate: () => ipcRenderer.invoke(IPC.UPDATE_CHECK),
@@ -78,16 +58,11 @@ const api: FocusHubApi = {
   minimize: () => ipcRenderer.send(IPC.WIN_MINIMIZE),
   toggleMaximize: () => ipcRenderer.send(IPC.WIN_MAXIMIZE),
   close: () => ipcRenderer.send(IPC.WIN_CLOSE),
-  setUltraFocus: (enabled: boolean) => ipcRenderer.send(IPC.WIN_ULTRA, enabled),
-  // Same switch as Ultra Focus: full screen on or off, never always-on-top.
-  setFullScreen: (enabled: boolean) => ipcRenderer.send(IPC.WIN_ULTRA, enabled),
+  setFullScreen: (enabled: boolean) => ipcRenderer.send(IPC.WIN_FULLSCREEN, enabled),
 
   saveQuickIdea: (content: string) => ipcRenderer.invoke(IPC.QUICK_CAPTURE_SAVE, content),
   closeQuickCapture: () => ipcRenderer.send(IPC.QUICK_CAPTURE_CLOSE),
 
-  onQuickCaptureOpen: (cb) => subscribe(IPC.EVT_QUICK_CAPTURE_OPEN, () => cb()),
-  onTrayNewSession: (cb) => subscribe(IPC.EVT_TRAY_NEW_SESSION, () => cb()),
-  onGlobalTogglePause: (cb) => subscribe(IPC.EVT_GLOBAL_TOGGLE_PAUSE, () => cb()),
   onDataChanged: (cb) => subscribe(IPC.EVT_DATA_CHANGED, (_e, data) => cb(data as AppData)),
 
   getSyncStatus: () => ipcRenderer.invoke(IPC.SYNC_STATUS),

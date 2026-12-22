@@ -81,8 +81,8 @@ export function CardsPage(): JSX.Element {
         </div>
         <h2 className="text-xl font-semibold tracking-tight">Nenhum cartão cadastrado</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-          Com limite, fechamento e vencimento cadastrados, o Finance HUB monta suas faturas
-          sozinho e avisa antes de vencer.
+          Com limite, fechamento e vencimento cadastrados, o app monta suas faturas sozinho e avisa
+          antes de vencer.
         </p>
         <Button variant="primary" className="mt-6" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> Adicionar cartão
@@ -95,9 +95,7 @@ export function CardsPage(): JSX.Element {
   return (
     <div className="space-y-5 px-8 pb-24">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-muted-foreground">
-          {cards.length} cartão(ões)
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">{cards.length} cartão(ões)</h3>
         <Button variant="primary" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> Novo cartão
         </Button>
@@ -203,7 +201,9 @@ export function CardsPage(): JSX.Element {
           onClose={() => setSpending(null)}
         />
       )}
-      {editingTx && <TransactionDialog transaction={editingTx} onClose={() => setEditingTx(null)} />}
+      {editingTx && (
+        <TransactionDialog transaction={editingTx} onClose={() => setEditingTx(null)} />
+      )}
     </div>
   )
 }
@@ -231,7 +231,10 @@ function InvoiceBlock({
       )}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => setOpen((o) => !o)} className="no-drag flex min-w-0 flex-1 items-center gap-2.5 text-left">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="no-drag flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        >
           <Receipt className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0">
             <span className="block text-sm font-medium">

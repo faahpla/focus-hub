@@ -1,5 +1,4 @@
 import { app, dialog, globalShortcut, ipcMain, Menu, nativeImage, Tray } from 'electron'
-import { spawn } from 'node:child_process'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC } from '../shared/ipc'
@@ -8,7 +7,6 @@ import { registerChannelsIpc } from './ipc/register-channels-ipc'
 import { ChannelsService } from './services/channels/channels-service'
 import { registerAppScheme, serveLocalMedia, serveRenderer } from './register-protocol'
 import { BackupService } from './services/backup-service'
-import { FlowService } from './services/flow-service'
 import { SyncService } from './services/sync-service'
 import { UpdateService } from './services/update-service'
 import { Repository } from './store/repository'
@@ -38,16 +36,19 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
  * since electron-store resolves userData at construction time.
  */
 const profile = process.env['FOCUS_HUB_PROFILE']
-if (profile && !app.isPackaged) {
-  app.setPath('userData', join(app.getPath('appData'), `focus-hub-${profile}`))
-}
+/*
+  The folder keeps the app's first name. Everything the user has lives in it —
+  the data, the backups, the sign-ins — so it is pinned here instead of
+  following whatever the app happens to be called.
+*/
+app.setPath(
+  'userData',
+  join(app.getPath('appData'), profile && !app.isPackaged ? `focus-hub-${profile}` : 'focus-hub')
+)
 
 const repo = new Repository()
-const flow = new FlowService()
 const windows = new WindowManager()
-const updates = new UpdateService((status) =>
-  windows.broadcast(IPC.EVT_UPDATE_STATUS, status)
-)
+const updates = new UpdateService((status) => windows.broadcast(IPC.EVT_UPDATE_STATUS, status))
 let tray: Tray | null = null
 let isQuitting = false
 
@@ -59,18 +60,11 @@ function trayIcon(): Electron.NativeImage {
 
 function buildTray(): void {
   tray = new Tray(trayIcon())
-  tray.setToolTip('Focus HUB')
+  tray.setToolTip('Shikai')
   const menu = Menu.buildFromTemplate([
-    { label: 'Abrir Focus HUB', click: () => windows.showMain() },
+    { label: 'Abrir Shikai', click: () => windows.showMain() },
     { type: 'separator' },
-    {
-      label: 'Nova sessão',
-      click: () => {
-        windows.showMain()
-        windows.sendToMain(IPC.EVT_TRAY_NEW_SESSION)
-      }
-    },
-    { label: 'Capturar ideia', click: () => windows.openQuickCapture() },
+    { label: 'Anotar', click: () => windows.openQuickCapture() },
     { type: 'separator' },
     {
       label: 'Sair',
@@ -84,66 +78,9 @@ function buildTray(): void {
   tray.on('click', () => windows.showMain())
 }
 
-/**
- * Relaunch the whole app elevated (triggers one UAC prompt). Used so the
- * hosts-file site blocking can work. In dev we forward the current argv so the
- * elevated Electron re-opens the same entry.
- */
-function relaunchElevated(): void {
-  const exe = process.execPath
-  const argList = app.isPackaged
-    ? ''
-    : process.argv
-        .slice(1)
-        .map((a) => `'${a.replace(/'/g, "''")}'`)
-        .join(',')
-  const cmd = argList
-    ? `Start-Process -FilePath '${exe}' -Verb RunAs -ArgumentList ${argList}`
-    : `Start-Process -FilePath '${exe}' -Verb RunAs`
-  try {
-    spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd], {
-      detached: true,
-      stdio: 'ignore'
-    }).unref()
-  } catch {
-    /* the user may cancel the UAC prompt */
-  }
-  isQuitting = true
-  app.quit()
-}
-
-/**
- * Close the app so it can be reopened normally.
- *
- * Deliberately not a relaunch: a process cannot lower its own token, and every
- * indirect route out of an elevated process — spawning explorer.exe, the
- * Shell.Application COM object, runas /trustlevel — was measured here and came
- * back elevated all the same. Quitting and letting the user open the shortcut
- * is the only honest way down.
- */
-function quitForNormalRestart(): void {
-  const answer = dialog.showMessageBoxSync({
-    type: 'question',
-    title: 'Sair do modo administrador',
-    message: 'Fechar o Focus HUB agora?',
-    detail:
-      'Como administrador, o Windows não deixa a Ferramenta de Recorte aparecer sobre esta janela, e abrir o app de novo pelo atalho não traz esta janela de volta.\n\n' +
-      'Não dá para baixar o privilégio sem reiniciar o app. Feche aqui e abra pelo atalho normalmente (sem botão direito › Executar como administrador).',
-    buttons: ['Fechar agora', 'Cancelar'],
-    defaultId: 0,
-    cancelId: 1
-  })
-  if (answer !== 0) return
-  isQuitting = true
-  app.quit()
-}
-
 function registerShortcuts(): void {
   const shortcut = repo.getAll().settings.quickCaptureShortcut || 'CommandOrControl+Shift+Space'
   globalShortcut.register(shortcut, () => windows.openQuickCapture())
-  globalShortcut.register('CommandOrControl+Shift+P', () =>
-    windows.sendToMain(IPC.EVT_GLOBAL_TOGGLE_PAUSE)
-  )
 }
 
 /**
@@ -160,8 +97,8 @@ function registerShortcuts(): void {
 /**
  * A line per launch, so a failure that cannot be reproduced still leaves
  * evidence. "It doesn't open" is impossible to debug from a description; this
- * turns it into a fact: was it elevated, did it get the single-instance lock,
- * did the running copy answer.
+ * turns it into a fact: did it get the single-instance lock, did the running
+ * copy answer.
  */
 const LAUNCH_LOG = join(app.getPath('userData'), 'aberturas.log')
 
@@ -203,18 +140,14 @@ if (!gotLock) {
     // Give the running instance a moment to answer.
     await new Promise((r) => setTimeout(r, 1500))
     const answered = pingedAt() !== pingBefore
-    const elevatedHere = await flow.isElevated()
-    logLaunch(
-      `2a instancia | admin=${elevatedHere} | a copia aberta respondeu=${answered}`
-    )
+    logLaunch(`2a instancia | a copia aberta respondeu=${answered}`)
     if (!answered) {
       dialog.showMessageBoxSync({
         type: 'warning',
-        title: 'Focus HUB já está aberto',
-        message: 'O Focus HUB já está em execução, mas não respondeu.',
-        detail: elevatedHere
-          ? 'A cópia aberta parece estar sem privilégios de administrador, e o Windows não deixa as duas conversarem.\n\nAbra pelo ícone na bandeja, ao lado do relógio — ou feche por lá (botão direito › Sair) e abra de novo.'
-          : 'A cópia aberta provavelmente foi iniciada como administrador, e o Windows não deixa uma janela comum falar com ela.\n\nClique no ícone do Focus HUB na bandeja, ao lado do relógio, para trazê-la de volta — ou feche por lá (botão direito › Sair) e abra normalmente.',
+        title: 'Shikai já está aberto',
+        message: 'O Shikai já está em execução, mas não respondeu.',
+        detail:
+          'Clique no ícone do Shikai na bandeja, ao lado do relógio, para trazê-lo de volta — ou feche por lá (botão direito › Sair) e abra de novo.\n\nIsso acontece quando uma das duas cópias foi aberta como administrador: o Windows não deixa as duas conversarem.',
         buttons: ['Entendi']
       })
     }
@@ -230,25 +163,9 @@ if (!gotLock) {
     }
   })
 
-  app.whenReady().then(async () => {
+  app.whenReady().then(() => {
     app.setAppUserModelId('com.faah.focushub')
-    logLaunch(`abriu | admin=${await flow.isElevated()} | empacotado=${app.isPackaged}`)
-
-    /*
-      There is deliberately no auto-elevation here any more.
-
-      It used to quit immediately and relaunch itself through UAC whenever the
-      "always run as administrator" setting was on. Decline that prompt and the
-      app simply never opened; accept it and every session ran elevated, which
-      is why Windows refused to let the Snipping Tool draw over the window. One
-      setting, three symptoms, and nothing on screen to explain any of them.
-
-      Elevation is now only ever explicit, from the button in Ajustes.
-    */
-
-    logLaunch('  etapa: limpando bloqueio de sites')
-    // A crash mid-session would leave the hosts block in place forever.
-    void flow.cleanupStale()
+    logLaunch(`abriu | empacotado=${app.isPackaged}`)
 
     // Serve the built renderer over app://local/* whenever we're not using the
     // Vite dev server (covers the packaged app and the built output directly).
@@ -274,7 +191,7 @@ if (!gotLock) {
       (data) => windows.broadcast(IPC.EVT_DATA_CHANGED, data),
       (status) => windows.broadcast(IPC.EVT_SYNC_STATUS, status)
     )
-    registerIpc({ repo, flow, windows, backups, sync })
+    registerIpc({ repo, windows, backups, sync })
     void sync.start()
 
     // Channels: the user's own accounts and their numbers, on this PC only.
@@ -282,13 +199,10 @@ if (!gotLock) {
     const channels = new ChannelsService((state) => windows.broadcast(IPC.EVT_CHANNELS, state))
     registerChannelsIpc(channels)
     channels.start()
-    ipcMain.handle(IPC.APP_GET_INFO, async () => ({
+    ipcMain.handle(IPC.APP_GET_INFO, () => ({
       isPackaged: app.isPackaged,
-      elevated: await flow.isElevated(),
       version: app.getVersion()
     }))
-    ipcMain.on(IPC.APP_RELAUNCH_ELEVATED, () => relaunchElevated())
-    ipcMain.on(IPC.APP_RELAUNCH_NORMAL, () => quitForNormalRestart())
 
     ipcMain.handle(IPC.UPDATE_GET_STATUS, () => updates.getStatus())
     ipcMain.handle(IPC.UPDATE_CHECK, () => updates.check())
@@ -358,7 +272,6 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     isQuitting = true
-    flow.release()
   })
 
   app.on('will-quit', () => globalShortcut.unregisterAll())

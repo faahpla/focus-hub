@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   AlignLeft,
   CalendarPlus,
@@ -12,7 +11,6 @@ import {
   ListChecks,
   Maximize2,
   Paperclip,
-  Play,
   Trash2,
   Type,
   UserRound,
@@ -36,12 +34,11 @@ import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { TimeField } from '@/components/ui/time-field'
 import { addDaysToKey, dayLabel, today } from '@/lib/dates'
-import { ChecklistPanel } from '@/features/session/checklist-panel'
+import { ChecklistPanel } from '@/components/checklist-panel'
 import { useAppStore } from '@/stores/app-store'
 import { useSyncStore } from '@/stores/sync-store'
 import { peopleOf, personOf } from '@/features/sharing/people'
 import { PersonAvatar, PersonChip } from '@/features/sharing/person-badge'
-import { focusOnCard } from '@/features/session/focus-card'
 import { useAutosavedText } from '@/hooks/use-autosave'
 import type { Board, BoardCard, CardAsset } from '@shared/types'
 import { canOnBoard, isCardCancelled, isCardDone } from './board-templates'
@@ -132,7 +129,6 @@ function CardEditor({
 }): JSX.Element {
   const cardId = card.id
   const saveCard = useAppStore((s) => s.saveCard)
-  const navigate = useNavigate()
   const deleteCard = useAppStore((s) => s.deleteCard)
 
   const [readerOpen, setReaderOpen] = useState(false)
@@ -153,14 +149,6 @@ function CardEditor({
   const allCards = useAppStore((s) => s.cards)
   const usedIn = compilation ? undefined : compilationOf(card, allCards)
   const openCard = useNavigatorStore((s) => s.openCard)
-
-  /** Take this card into a focus session — the card *is* the work. */
-  const focusHere = (): void => {
-    // On the next open step, so the report can ask whether it got done.
-    if (!focusOnCard(card)) return
-    onClose()
-    navigate('/foco')
-  }
 
   /**
    * Serialize writes and rebase each one on the freshest card from the store.
@@ -227,7 +215,7 @@ function CardEditor({
   // Counts go by what is read, not by the markup around it.
   const plain = useMemo(() => toPlainText(current.value), [current.value])
 
-  // Exports go to Downloads › Focus HUB › <card title>, beside its downloaded files.
+  // Exports go to Downloads › Shikai › <card title>, beside its downloaded files.
   const folder = title.trim() || card.title
 
   /** Every text of the card in one .txt, each under its heading; empty ones left out. */
@@ -287,7 +275,7 @@ function CardEditor({
         texts.length ? `${texts.length} .txt` : '',
         attached.saved.length ? plural(attached.saved.length, 'anexo', 'anexos') : ''
       ].filter(Boolean)
-      const lines = [`Downloads › Focus HUB › ${folder}`]
+      const lines = [`Downloads › Shikai › ${folder}`]
       if (attached.missing > 0) {
         lines.push(
           `${plural(attached.missing, 'anexo não veio', 'anexos não vieram')} — ainda não subiu para a nuvem ou está só no PC de quem anexou.`
@@ -620,7 +608,7 @@ function CardEditor({
                 Etapas as a plain checklist. This used to spawn one real Task
                 per step — schedulable, with dependencies and lock icons — which
                 turned a single video into six items to manage. The card is the
-                task; these are just things to tick while focusing on it.
+                task; these are just things to tick.
               */}
               <div className="rounded-xl border border-border/70 bg-surface/40 p-3.5">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -632,9 +620,6 @@ function CardEditor({
                       </span>
                     )}
                   </p>
-                  <Button size="sm" variant="secondary" onClick={focusHere} className="h-7">
-                    <Play className="h-3.5 w-3.5" /> Focar
-                  </Button>
                 </div>
                 <ChecklistPanel
                   items={checklist}
